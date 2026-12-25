@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grand Canyon trip</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Grand Canyon">
+<meta name="theme-color" content="#b33f22">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6ead8,#1c130f);--ink:light-dark(#2b1b14,#f4e6d6);--mut:light-dark(#76584a,#c7a891);--pan:light-dark(#efdcc4,#2a1c16);--line:light-dark(#d9bfa3,#4a3428);--red:light-dark(#b33f22,#ff7a52);--blue:light-dark(#2f6a8f,#7fb7d9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:800;margin:0 0 4px}
+h2{font-size:21px;line-height:1.2;margin:0 0 10px;font-weight:800}
+p{margin:0 0 10px}
+.sub,.note{color:var(--mut)}.note{font-size:14px}
+button,input{font:inherit}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.seg button{font-weight:600;min-height:44px;padding:8px 16px;border-radius:22px;border:2px solid var(--red);background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--red);color:var(--bg)}
+.seg.sm button{border-color:var(--line);min-height:44px;font-size:15px}
+.seg.sm button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+button:focus-visible,label:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.next{margin-top:16px;background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 16px;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:baseline}
+.next b{font-size:20px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:8px}
+.zm{display:flex;gap:6px}
+.zm button,.btn{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);font-weight:800;cursor:pointer;padding:0 12px}
+.scroller{overflow:auto;border-radius:14px;background:var(--pan);max-height:72vh;-webkit-overflow-scrolling:touch}
+.mb{position:relative;width:100%}
+.mb img{display:block;width:100%;height:auto}
+.pin{position:absolute;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;border:3px solid #fff;background:var(--red);color:#fff;font-weight:800;font-size:15px;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.45);padding:0}
+.pin.edge{border-radius:8px;width:auto;height:auto;padding:4px 8px;font-size:13px;background:var(--blue);white-space:nowrap}
+.pin.on{outline:4px solid #ffd23f}
+.cap{margin-top:8px;min-height:1.6em;font-weight:600}
+.empty{background:var(--pan);border-radius:14px;padding:18px}
+.empty ol{margin:8px 0 14px;padding-left:22px}
+svg{display:block;width:100%}
+.sched{list-style:none;margin:0;padding:0}
+.sched li{display:grid;grid-template-columns:4.8em minmax(0,1fr);gap:2px 12px;padding:10px 8px;border-top:1px solid var(--line);border-radius:8px;cursor:pointer}
+.sched li.on{background:var(--pan)}
+.sched .t{font-weight:800}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--red);color:var(--bg);font-size:13px;font-weight:800;margin-right:6px;vertical-align:1px}
+.num.e{background:var(--blue);border-radius:6px}
+.how{color:var(--mut);font-size:15px}
+.trail{background:var(--pan);border-radius:14px;padding:16px;margin-top:18px}
+.back{font-size:26px;font-weight:800;color:var(--red);line-height:1.1;margin:4px 0 10px}
+.step{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:10px;align-items:center;margin:8px 0}
+.bar{height:24px;background:var(--red);border-radius:4px;color:var(--bg);font-size:13px;font-weight:600;padding:2px 8px;white-space:nowrap;overflow:hidden}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.chk{list-style:none;margin:0;padding:0;columns:2 260px}
+.chk label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;break-inside:avoid}
+.chk input{width:22px;height:22px;accent-color:var(--red)}
+.chk input:checked+span{color:var(--mut);text-decoration:line-through}
+.rules li{margin-bottom:6px}
+.drive{list-style:none;margin:0;padding:0;counter-reset:s}
+.drive li{padding:10px 0;border-top:1px solid var(--line)}
+#lmap{height:max(360px,62vh);border-radius:14px;background:#e9d5b5;z-index:0}
+.lp{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:3px solid #fff;color:#fff;font:800 14px system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.le{display:inline-block;white-space:nowrap;padding:4px 8px;border-radius:8px;border:2px solid #fff;color:#fff;font:700 13px system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.4);transform:translate(-50%,-50%)}
+.leaflet-popup-content{font:15px/1.45 system-ui,sans-serif}
+.leaflet-control-layers{font:600 15px system-ui,sans-serif}
+.leaflet-control-layers label{min-height:36px;display:flex;align-items:center}
+.lkey{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:8px 2px 0}
+.lkey span::before{content:"";display:inline-block;width:28px;border-top:4px solid var(--mut);vertical-align:middle;margin-right:6px}
+.lkey .f::before{border-top-style:dotted}.lkey .s::before{border-top-style:dashed}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Grand Canyon trip</h1>
+<p class="sub">Dec 28 to 31, South Rim. All times are Arizona time.</p>
+<div class="seg" id="days" role="group" aria-label="Choose a day">
+<button id="d-dec-28" data-d="dec-28">Mon Dec 28</button>
+<button id="d-dec-29" data-d="dec-29">Tue Dec 29</button>
+<button id="d-dec-30" data-d="dec-30">Wed Dec 30</button>
+<button id="d-dec-31" data-d="dec-31">Thu Dec 31</button>
+</div>
+<div class="next" id="next" aria-live="polite"></div>
+</div></header>
+
+<main>
+<section class="band" style="padding-top:0"><div class="wrap grid">
+<div>
+<div class="tools">
+<div class="seg sm" role="group" aria-label="Map view" style="margin:0">
+<button id="v-village" data-v="village">Village map layers</button>
+<button id="v-overview" data-v="overview">Trip overview</button>
+</div>
+
+</div>
+<div id="village">
+<div id="lmap" aria-label="Village map with the Dec 29 and Dec 30 layers"></div>
+<div class="lkey"><span>Drive</span><span class="f">On foot</span><span class="s">Shuttle or trail below the rim</span></div>
+<p class="note" id="mapnote">Turn the Dec 29 and Dec 30 layers on or off in the box on the map. Tap a stop or a line for details. Stops are placed by eye on the drawing, so lines are approximate. Tags at the edges point to stops off this map.</p>
+<p class="note">Base map: <a href="https://www.grandcanyonlodges.com/content/uploads/2018/01/SR-Village-Map.jpg">the park lodges' village map</a>.</p>
+</div>
+<div id="overview" hidden>
+<div class="scroller" style="padding:8px"><svg id="ov" role="img" aria-label="Trip overview map"></svg></div>
+<p class="note">Stops sit at their real positions. Lines run straight between them, not along the roads.</p>
+</div>
+</div>
+<div>
+<h2 id="dtitle"></h2>
+<p class="how" id="dsub"></p>
+<ol class="sched" id="sched"></ol>
+<div class="trail" id="trail"></div>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--pan)"><div class="wrap two">
+<div>
+<h2>Packing list</h2>
+<ul class="chk" id="pack"></ul>
+<button class="btn" id="clr" style="margin-top:8px;font-weight:600">Clear ticks</button>
+</div>
+<div>
+<h2>Group rules</h2>
+<ul class="rules">
+<li>Stay behind railings and walls, and at least 6 feet from any edge without one.</li>
+<li>Stay together on the trail. The slowest person sets the pace going up.</li>
+<li>Spikes on before the first step. Turn-back times are fixed.</li>
+<li>If separated, stay put, or wait at the trailhead or shuttle stop you started from.</li>
+<li>Keep at least 100 feet from elk. Don't feed squirrels.</li>
+<li>Emergency: call 911. Expect weak or no signal below the rim.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<p class="note">Miles are estimates from the park's posted road lengths. Hours come from park and lodge pages read Dec 23. Every timed stop is also on your Google Calendar. Open this page once with a data connection and it will keep working with no signal.</p>
+</div></section>
+</main>
+
+<script src="leaflet/leaflet.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Village map picture is 2000 x 943 px. Stop positions were measured on it at 1440 wide (top at 68) and converted by P().
+const W=2000,H=943,P=(x,y)=>[H-(y-68)*H/679,x*W/1440];
+const C29="#c0392b",C30="#1f6fb2";
+const V={
+ mather:{n:"Mather Point",p:P(1242,345)},
+ vcp:{n:"Visitor Center parking",p:P(1320,435)},
+ vcbus:{n:"Visitor Center shuttle stop",p:P(1207,410)},
+ eltovar:{n:"El Tovar",p:P(480,330)},
+ yav:{n:"Yavapai Geology Museum",p:P(1020,262)},
+ hopi:{n:"Hopi Point",p:P(65,167)},
+ maswik:{n:"Maswik Lodge",p:P(215,578)},
+ bat:{n:"Bright Angel Trailhead",p:P(148,372)},
+ balodge:{n:"Bright Angel Lodge",p:P(300,378)},
+ kolb:{n:"Kolb Studio",p:P(220,292)},
+ lookout:{n:"Lookout Studio",p:P(310,315)},
+ verk:{n:"Verkamp's Visitor Center",p:P(700,360)},
+ sk:{n:"South Kaibab Trailhead → by shuttle",p:P(1365,395),e:1},
+ dvd:{n:"Desert View, about 25 mi →",p:P(1350,575),e:1},
+ hotel:{n:"↓ Hotel in Tusayan, 7 mi",p:P(1150,722),e:1}
+};
+const ROAD_IN=[[1206,735],[1192,702],[1199,658],[1238,622],[1289,599],[1346,573],[1370,563],[1395,500],[1360,450],[1320,435]];
+const TO_VILLAGE=[[1320,435],[1180,445],[1060,470],[900,470],[750,455],[690,450],[560,445],[400,430],[300,412]];
+const LINES={
+ "dec-29":[
+  ["d",ROAD_IN,"Drive in from the hotel, about 7 mi"],
+  ["f",[[1320,435],[1290,400],[1242,345]],"Walk to Mather Point for sunrise"],
+  ["s",[[1207,410],[1300,398],[1435,400]],"Hikers' Express shuttle to the South Kaibab Trailhead, 9:20 AM"],
+  ["d",TO_VILLAGE.concat([[238,415],[173,406],[115,393],[68,374],[40,342],[32,306],[47,270],[72,237],[94,212],[68,183],[65,167]]),"Drive Hermit Road to Hopi Point, about 5 mi, for sunset 5:22 PM"]
+ ],
+ "dec-30":[
+  ["d",[[1206,735],[1192,702],[1199,658],[1238,622],[1289,599],[1346,573],[1370,563],[1332,552],[1267,545],[1166,537],[1094,536],[1037,546],[997,507],[958,478],[864,473],[792,463],[749,450],[713,432],[648,424],[576,432],[504,442],[432,440],[360,435],[300,421]],"Drive to Bright Angel Lodge, about 8 mi"],
+  ["s",[[148,372],[180,318],[235,298]],"Bright Angel Trail down to the 1.5 Mile Resthouse. Turn back by 12:00 PM"],
+  ["f",[[300,378],[220,292],[310,315],[400,325],[480,330],[600,345],[700,360]],"Rim walk: Kolb Studio, Lookout Studio, El Tovar, Verkamp's"],
+  ["d",[[300,412],[400,430],[560,445],[690,450],[750,455],[900,470],[1060,490],[1090,545],[1250,550],[1430,560]],"Drive east to Desert View Drive, then about 23 mi to Desert View"]
+ ]
+};
+const G={
+ hotel:{n:"Hotel",a:35.9713171,o:-112.1283223},vc:{n:"Visitor Center",a:36.0586111,o:-112.1063889},
+ sk:{n:"South Kaibab Trailhead",a:36.05294,o:-112.08386},hopi:{n:"Hopi Point",a:36.0743964,o:-112.1549687},
+ ba:{n:"Bright Angel Trailhead",a:36.0574094,o:-112.1436028},gv:{n:"Grandview Point",a:35.9984667,o:-111.9877556},
+ mo:{n:"Moran Point",a:36.0051384,o:-111.9242743},dv:{n:"Desert View",a:36.0440058,o:-111.8253721}
+};
+const D={
+ "dec-28":{title:"Fly in and drive up",sub:"About 230 miles, 3.5 to 4 hours of driving.",ov:null,
+  ev:[
+   ["2:00 PM","2026-12-28T14:00:00-07:00",null,"Pick up the Thrifty car","Phoenix Sky Harbor. Drive north on I-17."],
+   ["4:30 PM","2026-12-28T16:30:00-07:00",null,"Stop in Flagstaff","Dinner, fuel, water, snacks and trail lunches. Traction spikes if you still need them."],
+   ["6:45 PM","2026-12-28T18:45:00-07:00",null,"Check in at the hotel","I-40 to Williams, then AZ-64 north. Last hour in the dark: slow down and watch for elk."]
+  ]},
+ "dec-29":{title:"Sunrise, South Kaibab, sunset at Hopi Point",sub:"About 20 to 25 miles of driving. Park at the Visitor Center all day.",
+  ov:{pins:["hotel","vc","sk","hopi"],legs:[["hotel","vc","d","7 mi"],["vc","sk","s",""],["vc","hopi","d","5 mi"]],scale:2},
+  ev:[
+   ["7:00 AM","2026-12-29T07:00:00-07:00","hotel","Leave the hotel","Drive 7 mi. Pay $35 at the park gate, good for 7 days."],
+   ["7:10 AM","2026-12-29T07:10:00-07:00","vcp","Park at the Visitor Center","Lot 1, for the whole day."],
+   ["7:38 AM","2026-12-29T07:38:00-07:00","mather","Sunrise at Mather Point","Short walk from the lot. Bring hot drinks and hand warmers."],
+   ["8:00 AM","2026-12-29T08:00:00-07:00","eltovar","Breakfast","El Tovar Dining Room 7 to 10 AM, or Maswik Food Court from 7 AM."],
+   ["9:20 AM","2026-12-29T09:20:00-07:00","vcbus","Hikers' Express shuttle","From the Visitor Center bus terminal. No parking at the trailhead."],
+   ["9:30 AM","2026-12-29T09:30:00-07:00","sk","Hike South Kaibab","Spikes on. Ooh Aah Point, then Cedar Ridge if all feel good."],
+   ["12:30 PM","2026-12-29T12:30:00-07:00","sk","Turn back now","Wherever you are. Shuttle back to the Visitor Center."],
+   ["2:30 PM","2026-12-29T14:30:00-07:00","yav","Yavapai Geology Museum","Open 8 AM to 6 PM. Or the IMAX in Tusayan, $14 each."],
+   ["4:45 PM","2026-12-29T16:45:00-07:00","hopi","Sunset at Hopi Point","Drive west on Hermit Road, about 5 mi. Sunset 5:22 PM."],
+   ["6:00 PM","2026-12-29T18:00:00-07:00","maswik","Dinner","Maswik Pizza Pub 4 to 9 PM, or back in Tusayan. About 10 mi to the hotel."]
+  ],
+  trail:{name:"South Kaibab Trail",back:"Turn back by 12:30 PM",note:"No water on the trail. Carry 1.5 to 2 liters each.",steps:[["Trailhead","0 mi",0],["Ooh Aah Point","0.9 mi, 790 ft down",790],["Cedar Ridge","1.5 mi, 1,120 ft down",1120]]}},
+ "dec-30":{title:"Bright Angel, then Desert View",sub:"About 60 miles of driving, most of it on Desert View Drive.",
+  ov:{pins:["hotel","ba","gv","mo","dv"],legs:[["hotel","ba","d","8 mi"],["ba","gv","d","11 mi"],["gv","mo","d","7 mi"],["mo","dv","d","7 mi"]],scale:5},
+  ev:[
+   ["8:00 AM","2026-12-30T08:00:00-07:00","hotel","Leave the hotel","Drive about 8 mi to the village."],
+   ["8:30 AM","2026-12-30T08:30:00-07:00","balodge","Park near Bright Angel Lodge","Fill water bottles before the hike."],
+   ["9:00 AM","2026-12-30T09:00:00-07:00","bat","Hike Bright Angel","Spikes on from the first step. Water at the resthouse is off."],
+   ["12:00 PM","2026-12-30T12:00:00-07:00","bat","Turn back now","Even short of the 1.5 Mile Resthouse."],
+   ["12:30 PM","2026-12-30T12:30:00-07:00","balodge","Lunch at Harvey House Cafe","In Bright Angel Lodge, lunch 11 AM to 4 PM."],
+   ["1:15 PM","2026-12-30T13:15:00-07:00","kolb","Rim walk","Kolb Studio, Lookout Studio, then Verkamp's. Back to the car by 2."],
+   ["2:00 PM","2026-12-30T14:00:00-07:00","dvd","Desert View Drive east","About 25 mi. Stop at Grandview and Moran Points."],
+   ["3:15 PM","2026-12-30T15:15:00-07:00","dvd","Desert View Watchtower","Last tower entry 4 PM, free ticket. Sunset 5:23 PM."],
+   ["6:15 PM","2026-12-30T18:15:00-07:00","hotel","Drive back to the hotel","About 30 mi in the dark. Watch for elk. Pack the car tonight."]
+  ],
+  trail:{name:"Bright Angel Trail",back:"Turn back by 12:00 PM",note:"Out and back, 3 miles in all, 2 to 4 hours.",steps:[["Trailhead","0 mi",0],["1.5 Mile Resthouse","1.5 mi, 1,120 ft down",1120]]}},
+ "dec-31":{title:"Drive back and fly home",sub:"Snow and rain are in the forecast. Check roads first: AZ 511, or the park road line 928-638-7496.",ov:null,
+  ev:[
+   ["7:30 AM","2026-12-31T07:30:00-07:00",null,"Leave the hotel","Check out early. About 230 miles to Phoenix."],
+   ["12:00 PM","2026-12-31T12:00:00-07:00",null,"Return the car","Phoenix Sky Harbor. Give security extra time today."],
+   ["2:30 PM","2026-12-31T14:30:00-07:00",null,"Flight to Austin","Southwest, lands 5:40 PM Austin time."]
+  ]}
+};
+const PACK=["Traction spikes for each of you","Waterproof shoes and wool socks","Base layer, fleece, puffy, rain shell","Warm hat, gloves, buff","Daypacks with 1.5 to 2 L of water each","Snacks and trail lunches","Headlamps","Sunglasses and sunscreen","Lip balm and lotion","Trekking poles","Phone battery packs","First-aid kit with blister pads","Hand warmers and a thermos","Car: blanket, water, ice scraper","License and the card the car is on"];
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let day="dec-29",view=ls.get("gc-view","village");if(view!="village"&&view!="overview")view="village";
+
+// Next up
+function next(){
+ const now=Date.now();let f=null,fd=null;
+ for(const k of Object.keys(D))for(const e of D[k].ev){const t=Date.parse(e[1]);if(t>now&&(!f||t<Date.parse(f[1]))){f=e;fd=k}}
+ const el=$("next");
+ if(!f){el.innerHTML="<b>Welcome home.</b><span>The trip is over.</span>";return}
+ const ms=Date.parse(f[1])-now,h=Math.round(ms/36e5),dd=Math.floor(ms/864e5);
+ const when=dd>=2?`in ${dd} days`:h>=2?`in ${h} hours`:`in ${Math.max(1,Math.round(ms/6e4))} minutes`;
+ el.innerHTML=`<span>Next up</span><b>${esc(f[3])}</b><span>${esc($("d-"+fd).textContent)}, ${esc(f[0])}, ${when}</span>`;
+}
+
+// Leaflet map with the two day layers
+const BOUNDS=[[0,0],[H,W]];
+const map=L.map("lmap",{crs:L.CRS.Simple,minZoom:-2,maxZoom:2,zoomSnap:.25,attributionControl:false});
+map.fitBounds(BOUNDS);map.setMaxBounds([[-150,-300],[H+150,W+300]]);
+const frame=L.rectangle(BOUNDS,{color:"#a07a5a",weight:1,fill:false,interactive:false}).addTo(map);
+let base=null;
+const layers={},marks={"dec-29":{},"dec-30":{}};
+for(const [k,col] of [["dec-29",C29],["dec-30",C30]]){
+ const g=L.layerGroup();
+ LINES[k].forEach(([m,pts,txt])=>{
+  L.polyline(pts.map(([x,y])=>P(x,y)),{color:col,weight:m=="d"?5:4,opacity:.9,dashArray:m=="f"?"2 9":m=="s"?"12 9":null,lineCap:"round"}).bindPopup(esc(txt)).addTo(g);
+ });
+ let n=0;
+ D[k].ev.forEach((e,i)=>{
+  const id=e[2];if(!id||!V[id])return;
+  if(marks[k][id]){marks[k][id].idx.push(i);marks[k][id].m.setPopupContent(pop(k,id));return}
+  const v=V[id];
+  const icon=v.e?L.divIcon({className:"",html:`<span class="le" style="background:${col}">${esc(v.n)}</span>`,iconSize:null})
+                :L.divIcon({className:"",html:`<span class="lp" style="background:${col}">${++n}</span>`,iconSize:[30,30],iconAnchor:[15,15]});
+  const m=L.marker(v.p,{icon,title:v.n,keyboard:true}).addTo(g);
+  marks[k][id]={m,idx:[i],n:v.e?0:n};
+  m.bindPopup(pop(k,id));
+ });
+ layers[k]=g;
+}
+function pop(k,id){const r=marks[k][id];const idx=r?r.idx:[];return `<b>${esc(V[id].n.replace(/[→↓]/g,"").trim())}</b>`+idx.map(i=>{const e=D[k].ev[i];return `<div><b>${esc(e[0])}</b> ${esc(e[3])}. ${esc(e[4])}</div>`}).join("")}
+// popups were bound before idx filled for first item: refresh
+for(const k in marks)for(const id in marks[k])marks[k][id].m.setPopupContent(pop(k,id));
+const ctl=L.control.layers(null,{"Tue Dec 29":layers["dec-29"],"Wed Dec 30":layers["dec-30"]},{collapsed:false}).addTo(map);
+layers["dec-29"].addTo(map);layers["dec-30"].addTo(map);
+
+function setBase(url){
+ if(base)map.removeLayer(base);
+ base=L.imageOverlay(url,BOUNDS,{interactive:false}).addTo(map);base.bringToBack();
+}
+
+// Overview SVG
+const svg=$("ov");
+function draw(){
+ const o=D[day].ov;
+ if(!o){svg.innerHTML="";svg.setAttribute("height",0);return}
+ const w=svg.clientWidth||600,k=Math.cos(36.05*Math.PI/180);
+ const pts=o.pins.map(i=>G[i]),xs=pts.map(p=>p.o*k),ys=pts.map(p=>-p.a);
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const pl=24,pr=Math.min(170,w*.34),pt=34,pb=44;let s=(w-pl-pr)/(x1-x0),h=Math.round((y1-y0)*s+pt+pb);
+ if(h>480){h=480;s=(h-pt-pb)/(y1-y0)}if(h<300)h=300;
+ const ox=pl+((w-pl-pr)-(x1-x0)*s)/2,oy=pt+((h-pt-pb)-(y1-y0)*s)/2;
+ const X=p=>ox+(p.o*k-x0)*s,Y=p=>oy+(-p.a-y0)*s;
+ svg.setAttribute("viewBox",`0 0 ${w} ${h}`);svg.setAttribute("height",h);
+ let g="";
+ o.legs.forEach(([a,b,m,l])=>{const A=G[a],B=G[b];g+=`<line x1="${X(A)}" y1="${Y(A)}" x2="${X(B)}" y2="${Y(B)}" stroke="${m=="d"?"var(--red)":"var(--blue)"}" stroke-width="4" stroke-linecap="round" ${m=="s"?'stroke-dasharray="8 7"':""}/>`;if(l)g+=`<text x="${(X(A)+X(B))/2+8}" y="${(Y(A)+Y(B))/2-6}" font-size="13" font-weight="600" fill="var(--mut)">${esc(l)}</text>`});
+ o.pins.forEach(i=>{const p=G[i],x=X(p),y=Y(p),r=x+18+p.n.length*7.2<w;g+=`<circle cx="${x}" cy="${y}" r="8" fill="var(--ink)"/><text x="${r?x+14:x-14}" y="${y+5}" text-anchor="${r?"start":"end"}" font-size="14" font-weight="600" fill="var(--ink)">${esc(p.n)}</text>`});
+ const bar=o.scale*(s/69);
+ g+=`<g transform="translate(${pl} ${h-18})"><line x1="0" y1="0" x2="${bar}" y2="0" stroke="var(--ink)" stroke-width="3"/><text x="${bar+8}" y="5" font-size="13" fill="var(--mut)">${o.scale} miles</text></g><text x="12" y="${pt-12}" font-size="13" fill="var(--mut)">Red: drive · Blue dashes: park shuttle</text>`;
+ g+=`<g transform="translate(${w-26} 30)"><path d="M0 -16 L7 6 L0 1 L-7 6 Z" fill="var(--ink)"/><text y="22" text-anchor="middle" font-size="13" font-weight="800" fill="var(--ink)">N</text></g>`;
+ svg.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+function setView(v){
+ view=v;ls.set("gc-view",v);
+ document.querySelectorAll("[data-v]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v==v));
+ $("village").hidden=v!="village";$("overview").hidden=v!="overview";
+ if(v=="village")setTimeout(()=>map.invalidateSize(),0);else draw();
+}
+
+function show(id){
+ if(!D[id])id="dec-29";day=id;const d=D[id];
+ document.querySelectorAll("[data-d]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.d==id));
+ $("dtitle").textContent=d.title;$("dsub").textContent=d.sub;
+ const mk=marks[id]||{};
+ $("sched").innerHTML=d.ev.map((e,i)=>{
+  const r=e[2]&&mk[e[2]];const col=id=="dec-30"?C30:C29;
+  const tag=r?(r.n?`<span class="num" style="background:${col}">${r.n}</span>`:`<span class="num e" style="background:${col}">→</span>`):"";
+  return `<li data-i="${i}"><span class="t">${esc(e[0])}</span><div><b>${tag}${esc(e[3])}</b><div class="how">${esc(e[4])}</div></div></li>`}).join("");
+ const tr=d.trail;$("trail").hidden=!tr;
+ if(tr)$("trail").innerHTML=`<h2>${esc(tr.name)}</h2><p class="back">${esc(tr.back)}</p>`+tr.steps.map(([n,ds,ft])=>`<div class="step"><div><b>${esc(n)}</b><div class="how">${esc(ds)}</div></div><div class="bar" style="width:${Math.max(6,ft/1120*100)}%">${ft?"−"+ft.toLocaleString()+" ft":""}</div></div>`).join("")+`<p class="how" style="margin-top:8px">${esc(tr.note)} The climb up takes about twice as long as the walk down.</p>`;
+ // focus the day's layer on the map
+ if(layers[id]){
+  for(const k in layers){if(k==id)layers[k].addTo(map);else map.removeLayer(layers[k])}
+  const ps=Object.values(mk).map(r=>r.m.getLatLng());if(ps.length)map.fitBounds(L.latLngBounds(ps).pad(.25));
+ }
+ if(!d.ov&&view=="overview")setView("village");
+ $("v-overview").disabled=!d.ov;
+ draw();
+}
+$("sched").addEventListener("click",e=>{
+ const li=e.target.closest("li");if(!li)return;
+ document.querySelectorAll("#sched li").forEach(x=>x.classList.toggle("on",x===li));
+ const ev=D[day].ev[+li.dataset.i],r=ev[2]&&marks[day]&&marks[day][ev[2]];
+ if(r){if(view!="village")setView("village");if(!map.hasLayer(layers[day]))layers[day].addTo(map);map.setView(r.m.getLatLng(),Math.max(map.getZoom(),0));r.m.openPopup()}
+});
+document.querySelectorAll("[data-d]").forEach(b=>b.addEventListener("click",()=>{location.hash=b.dataset.d}));
+document.querySelectorAll("[data-v]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.v)));
+addEventListener("hashchange",()=>show(location.hash.slice(1)));
+
+// Base map picture (bundled)
+setBase("village-map.jpg");
+
+// Packing list
+let ticks=ls.get("gc-pack",{});
+function pack(){$("pack").innerHTML=PACK.map((p,i)=>`<li><label><input type="checkbox" id="pk${i}" ${ticks[i]?"checked":""}><span>${esc(p)}</span></label></li>`).join("")}
+$("pack").addEventListener("change",e=>{const m=e.target.id.match(/^pk(\d+)$/);if(m){ticks[m[1]]=e.target.checked;ls.set("gc-pack",ticks)}});
+$("clr").addEventListener("click",()=>{ticks={};ls.set("gc-pack",ticks);pack()});
+
+function today(){const az=new Date(Date.now()-7*36e5),m=az.getUTCMonth(),dd=az.getUTCDate(),y=az.getUTCFullYear();return y==2026&&m==11&&dd>=28&&dd<=31?"dec-"+dd:null}
+pack();next();setInterval(next,60000);
+setView(view);show(location.hash.slice(1)||today()||"dec-29");
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+
+</script>
+</body>
+</html>
