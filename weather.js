@@ -120,11 +120,16 @@
     return [...ids].filter(id => trip.stops[id]);
   }
 
+  // fetch with a timeout so a weak connection never leaves the page waiting
+  async function fetchT(url, opts, ms) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 12000);
+    try { return await fetch(url, Object.assign({}, opts, { signal: c.signal })); } finally { clearTimeout(t); }
+  }
   async function nwsGet(path) {
     let err;
     for (let i = 0; i < 2; i++) {
       try {
-        const r = await fetch(NWS + path, { headers: { Accept: "application/geo+json" } });
+        const r = await fetchT(NWS + path, { headers: { Accept: "application/geo+json" } });
         if (r.ok) return await r.json();
         err = new Error("nws " + r.status);
         if (r.status < 500) break;
@@ -132,16 +137,23 @@
     }
     throw err;
   }
+  // Phase 1: hourly temperature, wind, chance of rain or snow (small). Phase 2 (enrich): gusts and snow amounts (large).
   async function fetchGrids(gs) {
-    const grids = {}, failed = [];
+    const hourly = {};
     await Promise.all(gs.map(async g => {
-      try {
-        const hr = await nwsGet("/gridpoints/" + g + "/forecast/hourly");
-        const raw = await nwsGet("/gridpoints/" + g).catch(() => null);   // gusts and snow amounts; optional
-        grids[g] = buildNws(hr.properties, raw && raw.properties);
-      } catch (e) { failed.push(g); }
+      try { hourly[g] = (await nwsGet("/gridpoints/" + g + "/forecast/hourly")).properties; } catch (e) { /* this place falls back */ }
     }));
-    return { grids, failed };
+    const grids = {};
+    Object.keys(hourly).forEach(g => { grids[g] = buildNws(hourly[g], null); });
+    const enrich = async () => {
+      const out = {};
+      await Promise.all(Object.keys(hourly).map(async g => {
+        const raw = await nwsGet("/gridpoints/" + g).catch(() => null);
+        out[g] = buildNws(hourly[g], raw && raw.properties);
+      }));
+      return out;
+    };
+    return { grids, enrich };
   }
   async function fetchOm(ids) {
     const q = new URLSearchParams({
@@ -150,7 +162,7 @@
       temperature_unit: "fahrenheit", wind_speed_unit: "mph", precipitation_unit: "inch", timezone: "America/Phoenix",
       start_date: "2026-12-28", end_date: "2026-12-31",
     });
-    const res = await fetch(OM + "?" + q);
+    const res = await fetchT(OM + "?" + q, {});
     if (!res.ok) throw new Error("open-meteo " + res.status);
     return normaliseOm(ids, await res.json());
   }
@@ -162,14 +174,14 @@
 
   async function fetchForecast() {
     const ids = wanted(), gs = [...new Set(ids.map(i => trip.stops[i].g).filter(Boolean))];
-    const { grids } = await fetchGrids(gs);
+    const { grids, enrich } = await fetchGrids(gs);
     const out = { grids, loc: {}, om: {} }, miss = [];
     ids.forEach(id => {
       const s = trip.stops[id];
       if (grids[s.g]) out.loc[id] = { g: s.g, adj: lapse(grids[s.g].z, s.z) }; else miss.push(id);
     });
     if (miss.length) { try { out.om = await fetchOm(miss); } catch (e) { if (!Object.keys(grids).length) throw e; } }
-    return out;
+    return { out, enrich };
   }
 
   async function fetchAlerts() {
@@ -195,11 +207,13 @@
     if (!force && c && Date.now() - c.t < STALE_MS) { status = "ready"; stale = false; onUpdate(); return; }
     if (Date.now() > TRIP_END) { status = c ? "ready" : "none"; onUpdate(); return; }   // trip is over
     status = has() ? "ready" : "loading"; onUpdate();
+    if (!force) await new Promise(r => setTimeout(r, 1500));      // let the map draw first
     try {
-      const fresh = await fetchForecast();
-      wx = fresh; stamp = Date.now(); stale = false; status = "ready";
-      alerts = await fetchAlerts();
-      save();
+      const f = await fetchForecast();
+      wx = f.out; stamp = Date.now(); stale = false; status = "ready"; save(); onUpdate();
+      const [grids, al] = await Promise.all([f.enrich().catch(() => null), fetchAlerts()]);
+      if (grids && Object.keys(grids).length) wx = Object.assign({}, wx, { grids });
+      alerts = al; save();
     } catch (e) {
       stale = true; status = has() ? "ready" : "failed";
     }

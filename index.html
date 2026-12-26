@@ -89,7 +89,7 @@ svg{display:block;width:100%}
 .p3x span{font:700 12px system-ui,sans-serif;background:rgba(255,255,255,.9);color:#222;padding:1px 5px;border-radius:5px;white-space:nowrap}
 #terrain .maplibregl-popup-content{font:15px/1.45 system-ui,sans-serif;color:#2b1b14}
 #prof3 svg{width:100%;height:auto}
-#rmap{height:max(380px,64vh);border-radius:14px;background:#2a1c16;position:relative;z-index:0}
+#rmap{height:max(380px,64vh);border-radius:14px;background:#efdcc4;position:relative;z-index:0}
 .wxt{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}
 .wxt input{width:22px;height:22px;accent-color:var(--red)}
 .wxchip{display:inline-block;white-space:nowrap;background:#fff;color:#222;font:700 12px system-ui,sans-serif;padding:1px 6px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.45)}
@@ -136,12 +136,12 @@ svg{display:block;width:100%}
 <label class="wxt"><input type="checkbox" id="wxchk"> Weather on map</label>
 </div>
 <div id="mapview">
-<div class="bar3" style="margin-bottom:8px"><div class="seg sm" role="group" aria-label="Base map" style="margin:0"><button data-m="sat">Satellite</button><button data-m="draw">Village drawing</button></div></div>
+<div class="bar3" style="margin-bottom:8px"><div class="seg sm" role="group" aria-label="Base map" style="margin:0"><button data-m="sat">Map</button><button data-m="draw">Village drawing</button></div></div>
 <div id="rview">
-<div id="rmap" aria-label="Satellite map of the day's stops and routes"></div>
+<div id="rmap" aria-label="Map of the day's stops and routes"></div>
 <p class="cap" id="rcap"></p>
 <div class="lkey"><span>Drive</span><span class="f">On foot</span><span class="s">Shuttle or trail below the rim</span></div>
-<p class="note">Real positions on USGS imagery. Routes follow OpenStreetMap roads and trails, so the miles are real road miles. Tap a stop or a line for details. Switch to the village drawing for the park lodges' illustrated map of the village.</p>
+<p class="note">Real positions. The light map (relief, roads, trails) loads fast and is saved on your phone after the first visit; use the layers button on the map for satellite. Routes follow OpenStreetMap roads and trails, so the miles are real road miles. Tap a stop or a line for details. Switch to the village drawing for the park lodges' illustrated map of the village.</p>
 </div>
 <div id="village" hidden>
 <div id="lmap" aria-label="Village map with the Dec 29 and Dec 30 layers"></div>
@@ -164,7 +164,7 @@ svg{display:block;width:100%}
 <p class="note">Drag to pan, pinch to zoom, two fingers to tilt and turn. Tap a route above to fly along it. Routes follow OpenStreetMap roads and trails, so the miles are real road miles.</p>
 <p class="note">Imagery and elevation: USGS The National Map. Roads, trails and places: OpenStreetMap contributors.</p>
 </div>
-<div class="offbar"><button class="btn" id="off">Save maps for offline</button><span class="note" id="offs"></span></div>
+<div class="offbar"><button class="btn" id="off">Save satellite and 3D maps for offline (55 MB)</button><span class="note" id="offs"></span></div>
 </div>
 <div>
 <h2 id="dtitle"></h2>
@@ -415,10 +415,10 @@ $("wxchk").checked=wxOn;$("m3").classList.toggle("wxon",wxOn);
 $("wxchk").addEventListener("change",e=>{wxOn=e.target.checked;ls.set("gc-wxon",wxOn);GCR.showWeather(wxOn);GC3D.showWeather(wxOn);drawWxV()});
 $("wxcard").addEventListener("click",e=>{if(e.target.id=="wxr")GCWX.load(true)});
 // offline map download (shared by the satellite map and the 3D view)
-GCT.savedOffline().then(ok=>{if(ok){$("off").disabled=true;$("off").textContent="Maps saved for offline";$("offs").textContent="Reload once to use the saved copy."}});
+GCT.savedOffline().then(ok=>{if(ok){$("off").disabled=true;$("off").textContent="Satellite and 3D maps saved";$("offs").textContent="Reload once to use the saved copy."}});
 $("off").addEventListener("click",async()=>{
  const b=$("off");b.disabled=true;
- try{await GCT.saveOffline(t=>{b.textContent=t});b.textContent="Maps saved for offline";$("offs").textContent="Reload the page to use the saved copy."}
+ try{await GCT.saveOffline(t=>{b.textContent=t});b.textContent="Satellite and 3D maps saved";$("offs").textContent="Reload the page to use the saved copy."}
  catch(e){b.disabled=false;b.textContent="Save failed, tap to retry"}
 });
 addEventListener("hashchange",()=>show(location.hash.slice(1)));

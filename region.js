@@ -18,12 +18,20 @@
 
   async function boot() {
     data = await GCT.tripData();
-    const img = await GCT.source("imagery");
+    const [light, img] = await Promise.all([GCT.source("light"), GCT.source("imagery")]);
     map = L.map("rmap", { minZoom: 9, maxZoom: 17, zoomSnap: .25, attributionControl: false,
       maxBounds: [[35.90, -112.30], [36.20, -111.70]] });
     map.fitBounds([[35.97, -112.17], [36.08, -111.90]]);
-    pmtiles.leafletRasterLayer(img.pm, { maxNativeZoom: 15, maxZoom: 17 }).addTo(map);
-    L.control.attribution({ prefix: false }).addAttribution("Imagery USGS The National Map. Roads and trails OpenStreetMap contributors.").addTo(map);
+    const bases = {
+      "Light": pmtiles.leafletRasterLayer(light.pm, { maxNativeZoom: 15, maxZoom: 17 }),
+      "Satellite": pmtiles.leafletRasterLayer(img.pm, { maxNativeZoom: 15, maxZoom: 17 }),
+    };
+    let want = "Light"; try { want = localStorage.getItem("gc-base") || "Light"; } catch (e) {}
+    bases[bases[want] ? want : "Light"].addTo(map);
+    L.control.layers(bases, null, { collapsed: true, position: "topright" }).addTo(map);
+    map.on("baselayerchange", e => { try { localStorage.setItem("gc-base", e.name); } catch (err) {} });
+    L.control.attribution({ prefix: false }).addAttribution("Relief and imagery USGS The National Map. Roads, trails and streams OpenStreetMap contributors.").addTo(map);
+    setTimeout(() => GCT.keep("light"), 2500);                       // keep a local copy of the light map for instant loads
     L.control.scale({ imperial: true, metric: false }).addTo(map);
     routeG = L.layerGroup().addTo(map); stopG = L.layerGroup().addTo(map); wxG = L.layerGroup();
   }

@@ -4,7 +4,11 @@
 (function () {
   "use strict";
   const abs = p => new URL(p, new URL(".", location.href)).href;
-  const FILES = { imagery: abs("data/imagery.pmtiles"), terrain: abs("data/terrain.pmtiles") };
+  const FILES = { light: abs("data/light.pmtiles"), imagery: abs("data/imagery.pmtiles"), terrain: abs("data/terrain.pmtiles") };
+
+  // Bump a number when that file is rebuilt, so devices drop their saved copy and fetch the new one.
+  const VER = { light: 1, imagery: 1, terrain: 1 };
+  const dbKey = name => name + "@" + VER[name];
 
   const idb = () => new Promise((res, rej) => {
     const r = indexedDB.open("gc-3d", 1);
@@ -31,7 +35,7 @@
   // { pm, url, offline } for "imagery" or "terrain". url is for MapLibre ("pmtiles://...").
   function source(name) {
     if (!cache[name]) cache[name] = (async () => {
-      const blob = await idbGet(name);
+      const blob = await idbGet(dbKey(name));
       const src = blob ? new BlobSource(blob, "gc-" + name) : new pmtiles.FetchSource(FILES[name]);
       const pm = new pmtiles.PMTiles(src);
       if (protocol) protocol.add(pm);
@@ -56,10 +60,22 @@
     return trip;
   }
 
-  async function savedOffline() { return !!(await idbGet("imagery")) && !!(await idbGet("terrain")); }
+  // Small files (the light map, about 5 MB) are downloaded whole once, so later reads are local and instant.
+  async function keep(name) {
+    try {
+      if (await idbGet(dbKey(name))) return;
+      if (navigator.connection && navigator.connection.saveData) return;
+      const r = await fetch(FILES[name]);
+      if (r.ok) await idbPut(dbKey(name), await r.blob());
+    } catch (e) { /* best effort */ }
+  }
+
+  async function savedOffline() { return !!(await idbGet(dbKey("imagery"))) && !!(await idbGet(dbKey("terrain"))); }
 
   // Download both tile files into IndexedDB. onProgress(text) is called while it runs.
   async function saveOffline(onProgress) {
+    // the 3D view's code, so it also works with no signal (the service worker keeps what is fetched)
+    await Promise.all(["vendor/maplibre/maplibre-gl.js", "vendor/maplibre/maplibre-gl.css"].map(u => fetch(u).catch(() => null)));
     for (const name of ["imagery", "terrain"]) {
       const r = await fetch(FILES[name]);
       if (!r.ok) throw new Error(name + " " + r.status);
@@ -69,9 +85,9 @@
         parts.push(value); got += value.length;
         onProgress && onProgress("Saving " + name + " " + (got / 1e6).toFixed(0) + (total ? " of " + (total / 1e6).toFixed(0) : "") + " MB");
       }
-      await idbPut(name, new Blob(parts));
+      await idbPut(dbKey(name), new Blob(parts));
     }
   }
 
-  window.GCT = { FILES, source, useWithMapLibre, tripData, savedOffline, saveOffline };
+  window.GCT = { FILES, source, keep, useWithMapLibre, tripData, savedOffline, saveOffline };
 })();
