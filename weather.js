@@ -1,12 +1,15 @@
-// Forecast for the trip: Open-Meteo hourly data per stop (elevation adjusted) plus National Weather Service alerts.
-// Injected into the schedule (weather at each event's time and place), a per-day card, and map chips.
+// Forecast for the trip, injected into the schedule, a per-day card and map chips.
+// Primary source: National Weather Service gridded forecast (hourly, 2.5 km grid, human edited).
+// Fallback per place: Open-Meteo model, used only if the NWS request for that place fails.
+// National Weather Service alerts are shown as a banner.
 (function () {
   "use strict";
+  const NWS = "https://api.weather.gov";
   const OM = "https://api.open-meteo.com/v1/forecast";
-  const HOURLY = "temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,visibility,freezing_level_height";
-  const DAILY = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,precipitation_probability_max,wind_gusts_10m_max,sunrise,sunset";
-  const TRIP = { start: "2026-12-28", end: "2026-12-31" };
-  const CACHE_KEY = "gc-wx-v1", STALE_MS = 30 * 60 * 1000;
+  const OM_HOURLY = "temperature_2m,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m";
+  const CACHE_KEY = "gc-wx-v2", STALE_MS = 45 * 60 * 1000;
+  const TRIP_END = Date.parse("2026-12-31T23:59:59-07:00");
+  const LAPSE_F_PER_M = 3.0 / 304.8;   // 3 F per 1000 ft, applied between the forecast grid's mean height and the stop
   // places shown in each day's card: [stop id, label]
   const CARD = {
     "dec-28": [["phx", "Phoenix"], ["flg", "Flagstaff"], ["hotel", "Tusayan"]],
@@ -18,29 +21,95 @@
   const ALERT_POINTS = [[36.057, -112.138], [35.971, -112.128], [35.198, -111.651]];
 
   let D = null, esc = s => String(s), trip = null, onUpdate = () => {};
-  let wx = {}, stamp = 0, status = "idle", alerts = [], stale = false;
+  let wx = { grids: {}, loc: {}, om: {} }, stamp = 0, status = "idle", alerts = [], stale = false;
 
-  const CODES = { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Freezing fog",
+  const OM_CODES = { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Freezing fog",
     51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
     61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain",
     71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Rain showers", 81: "Rain showers", 82: "Heavy showers",
     85: "Snow showers", 86: "Heavy snow showers", 95: "Thunderstorm", 96: "Thunderstorm, hail", 99: "Thunderstorm, hail" };
-  const cond = c => CODES[c] || "Unknown";
-  const isSnow = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
-  const isWet = c => c >= 51 && c <= 99;
+  const snowy = t => /snow|flurr|sleet|wintry/i.test(t || "");
   const f0 = v => Math.round(v);
   const ft = m => Math.round(m * 3.28084).toLocaleString();
 
   // ---------- time ----------
-  // Event times carry the Arizona offset (-07:00, no daylight time). Forecast hours are Arizona local.
+  // Arizona does not observe daylight time: local = UTC - 7 all year. Hour keys look like "2026-12-29T07:00".
+  const azKey = ms => new Date(ms - 7 * 3600000).toISOString().slice(0, 13) + ":00";
   function hourKey(iso, plusMin) {
     const ms = Date.parse(iso) + (plusMin || 0) * 60000;
-    const h = Math.round(ms / 3600000) * 3600000;           // nearest hour
-    return new Date(h - 7 * 3600000).toISOString().slice(0, 13) + ":00";
+    return azKey(Math.round(ms / 3600000) * 3600000);          // nearest hour
   }
-  const dayKey = iso => new Date(Date.parse(iso) - 7 * 3600000).toISOString().slice(0, 10);
 
-  // ---------- data ----------
+  // ---------- sun (NOAA algorithm), Arizona local time ----------
+  function sun(lat, lon, date) {
+    const rad = Math.PI / 180, [y, m, d] = date.split("-").map(Number);
+    const N = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 0)) / 864e5), lngH = lon / 15;
+    const calc = rise => {
+      const t = N + ((rise ? 6 : 18) - lngH) / 24, M = 0.9856 * t - 3.289;
+      let L = M + 1.916 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 282.634; L = (L % 360 + 360) % 360;
+      let RA = Math.atan(0.91764 * Math.tan(L * rad)) / rad; RA = (RA % 360 + 360) % 360;
+      RA = (RA + (Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90)) / 15;
+      const sinD = 0.39782 * Math.sin(L * rad), cosD = Math.cos(Math.asin(sinD));
+      const cosH = (Math.cos(90.833 * rad) - sinD * Math.sin(lat * rad)) / (cosD * Math.cos(lat * rad));
+      const H = (rise ? 360 - Math.acos(cosH) / rad : Math.acos(cosH) / rad) / 15;
+      const UT = (((H + RA - 0.06571 * t - 6.622 - lngH) % 24) + 24) % 24;
+      const loc = (UT - 7 + 24) % 24, mins = Math.round(loc * 60);
+      return String(Math.floor(mins / 60)).padStart(2, "0") + ":" + String(mins % 60).padStart(2, "0");
+    };
+    return { rise: calc(true), set: calc(false) };
+  }
+
+  // ---------- NWS adapter ----------
+  function parseWind(s) {
+    const m = String(s || "").match(/(\d+)(?:\s*to\s*(\d+))?\s*mph/);
+    return m ? [+m[1], m[2] ? +m[2] : +m[1]] : [null, null];
+  }
+  function isoHours(dur) {
+    const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(dur || "");
+    if (!m) return 1;
+    return Math.max(1, Math.round((+m[1] || 0) * 24 + (+m[2] || 0) + (+m[3] || 0) / 60));
+  }
+  // Raw grid series ("2026-12-26T10:00:00+00:00/PT6H") to { hourKey: value }. spread: divide totals across the hours.
+  function expand(series, scale, spread) {
+    const out = {};
+    for (const v of (series && series.values) || []) {
+      if (v.value == null) continue;
+      const [st, dur] = v.validTime.split("/"), hrs = isoHours(dur), t0 = Date.parse(st);
+      for (let i = 0; i < Math.min(hrs, 240); i++) out[azKey(t0 + i * 3600000)] = spread ? v.value * scale / hrs : v.value * scale;
+    }
+    return out;
+  }
+  function buildNws(hourly, raw) {
+    const gust = expand(raw && raw.windGust, 0.621371, false);
+    const snow = expand(raw && raw.snowfallAmount, 1 / 25.4, true), qpf = expand(raw && raw.quantitativePrecipitation, 1 / 25.4, true);
+    const h = {};
+    for (const p of hourly.periods || []) {
+      const k = azKey(Date.parse(p.startTime)), [w1, w2] = parseWind(p.windSpeed);
+      const t = p.temperatureUnit === "C" ? p.temperature * 9 / 5 + 32 : p.temperature;
+      h[k] = { t, pop: p.probabilityOfPrecipitation ? p.probabilityOfPrecipitation.value : null, text: p.shortForecast || "",
+        wind: w1 == null ? null : (w1 + w2) / 2, gust: gust[k] != null ? gust[k] : null, snow: snow[k] || 0, precip: qpf[k] || 0 };
+    }
+    return { src: "nws", z: hourly.elevation ? hourly.elevation.value : null, h };
+  }
+
+  // ---------- Open-Meteo adapter ----------
+  function buildOm(json) {
+    const hh = json.hourly || {}, h = {};
+    (hh.time || []).forEach((k, i) => {
+      const g = n => (hh[n] ? hh[n][i] : null);
+      h[k] = { t: g("temperature_2m"), pop: g("precipitation_probability"), text: OM_CODES[g("weather_code")] || "",
+        wind: g("wind_speed_10m"), gust: g("wind_gusts_10m"), snow: g("snowfall") || 0, precip: g("precipitation") || 0 };
+    });
+    return { src: "om", z: json.elevation, h };
+  }
+  // Open-Meteo reply for several places is an array, for one place an object.
+  function normaliseOm(ids, json) {
+    const arr = Array.isArray(json) ? json : [json];
+    if (arr.length !== ids.length) throw new Error("forecast reply had " + arr.length + " places, expected " + ids.length);
+    const out = {}; ids.forEach((id, i) => { out[id] = buildOm(arr[i]); }); return out;
+  }
+
+  // ---------- fetching ----------
   function wanted() {
     const ids = new Set();
     for (const k of Object.keys(D)) {
@@ -51,49 +120,63 @@
     return [...ids].filter(id => trip.stops[id]);
   }
 
-  // The API only forecasts about 16 days ahead; ask for the part of the trip it can give.
-  function range(now) {
-    const today = new Date(now - 7 * 3600000).toISOString().slice(0, 10);
-    const horizon = new Date(Date.parse(today + "T00:00:00Z") + 15 * 864e5).toISOString().slice(0, 10);
-    const start = TRIP.start < today ? today : TRIP.start;
-    const end = TRIP.end > horizon ? horizon : TRIP.end;
-    return start <= end ? { start, end } : null;
+  async function nwsGet(path) {
+    let err;
+    for (let i = 0; i < 2; i++) {
+      try {
+        const r = await fetch(NWS + path, { headers: { Accept: "application/geo+json" } });
+        if (r.ok) return await r.json();
+        err = new Error("nws " + r.status);
+        if (r.status < 500) break;
+      } catch (e) { err = e; }
+    }
+    throw err;
   }
-
-  // Normalise an Open-Meteo reply (object for one place, array for several) into { id: { h, d, z } }.
-  function normalise(ids, json) {
-    const arr = Array.isArray(json) ? json : [json];
-    if (arr.length !== ids.length) throw new Error("forecast reply had " + arr.length + " places, expected " + ids.length);
-    const out = {};
-    ids.forEach((id, i) => { out[id] = { h: arr[i].hourly || {}, d: arr[i].daily || {}, z: arr[i].elevation }; });
-    return out;
+  async function fetchGrids(gs) {
+    const grids = {}, failed = [];
+    await Promise.all(gs.map(async g => {
+      try {
+        const hr = await nwsGet("/gridpoints/" + g + "/forecast/hourly");
+        const raw = await nwsGet("/gridpoints/" + g).catch(() => null);   // gusts and snow amounts; optional
+        grids[g] = buildNws(hr.properties, raw && raw.properties);
+      } catch (e) { failed.push(g); }
+    }));
+    return { grids, failed };
   }
-
-  // If the service rejects a variable name, retry with the core set so the forecast still shows.
-  const CORE_HOURLY = "temperature_2m,apparent_temperature,precipitation_probability,snowfall,weather_code,wind_speed_10m,wind_gusts_10m";
-  const CORE_DAILY = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,sunrise,sunset";
-  async function fetchForecast() {
-    const ids = wanted(), r = range(Date.now());
-    if (!r) return null;
-    const base = {
+  async function fetchOm(ids) {
+    const q = new URLSearchParams({
       latitude: ids.map(i => trip.stops[i].c[1]).join(","), longitude: ids.map(i => trip.stops[i].c[0]).join(","),
-      elevation: ids.map(i => trip.stops[i].z).join(","),
+      elevation: ids.map(i => trip.stops[i].z).join(","), hourly: OM_HOURLY,
       temperature_unit: "fahrenheit", wind_speed_unit: "mph", precipitation_unit: "inch", timezone: "America/Phoenix",
-      start_date: r.start, end_date: r.end,
-    };
-    let res = await fetch(OM + "?" + new URLSearchParams({ ...base, hourly: HOURLY, daily: DAILY }));
-    if (res.status === 400) res = await fetch(OM + "?" + new URLSearchParams({ ...base, hourly: CORE_HOURLY, daily: CORE_DAILY }));
-    if (!res.ok) throw new Error("forecast " + res.status);
-    return normalise(ids, await res.json());
+      start_date: "2026-12-28", end_date: "2026-12-31",
+    });
+    const res = await fetch(OM + "?" + q);
+    if (!res.ok) throw new Error("open-meteo " + res.status);
+    return normaliseOm(ids, await res.json());
+  }
+
+  function lapse(gridZ, stopZ) {
+    if (gridZ == null || stopZ == null) return 0;
+    return Math.max(-6, Math.min(6, Math.round((gridZ - stopZ) * LAPSE_F_PER_M * 10) / 10));
+  }
+
+  async function fetchForecast() {
+    const ids = wanted(), gs = [...new Set(ids.map(i => trip.stops[i].g).filter(Boolean))];
+    const { grids } = await fetchGrids(gs);
+    const out = { grids, loc: {}, om: {} }, miss = [];
+    ids.forEach(id => {
+      const s = trip.stops[id];
+      if (grids[s.g]) out.loc[id] = { g: s.g, adj: lapse(grids[s.g].z, s.z) }; else miss.push(id);
+    });
+    if (miss.length) { try { out.om = await fetchOm(miss); } catch (e) { if (!Object.keys(grids).length) throw e; } }
+    return out;
   }
 
   async function fetchAlerts() {
     const seen = new Map();
     await Promise.all(ALERT_POINTS.map(async ([lat, lon], i) => {
       try {
-        const r = await fetch("https://api.weather.gov/alerts/active?point=" + lat + "," + lon, { headers: { Accept: "application/geo+json" } });
-        if (!r.ok) return;
-        const j = await r.json();
+        const j = await nwsGet("/alerts/active?point=" + lat + "," + lon);
         (j.features || []).forEach(f => { const p = f.properties; if (!seen.has(p.id)) seen.set(p.id, { id: p.id, event: p.event, severity: p.severity, headline: p.headline,
           ends: p.ends || p.expires, area: p.areaDesc, text: (p.description || "").replace(/\s+/g, " ").trim(), instr: (p.instruction || "").replace(/\s+/g, " ").trim(), where: i }); });
       } catch (e) { /* alerts are optional */ }
@@ -103,56 +186,71 @@
 
   const save = () => { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ t: stamp, wx, alerts })); } catch (e) {} };
   const restore = () => { try { return JSON.parse(localStorage.getItem(CACHE_KEY)); } catch (e) { return null; } };
+  const has = () => Object.keys(wx.loc).length + Object.keys(wx.om).length > 0;
 
   async function load(force) {
     if (!trip) trip = await GCT.tripData();
     const c = restore();
     if (c && c.wx) { wx = c.wx; stamp = c.t; alerts = c.alerts || []; }
     if (!force && c && Date.now() - c.t < STALE_MS) { status = "ready"; stale = false; onUpdate(); return; }
-    if (!range(Date.now())) { status = c ? "ready" : "none"; onUpdate(); return; }   // trip is over
-    status = c ? "ready" : "loading"; onUpdate();
+    if (Date.now() > TRIP_END) { status = c ? "ready" : "none"; onUpdate(); return; }   // trip is over
+    status = has() ? "ready" : "loading"; onUpdate();
     try {
       const fresh = await fetchForecast();
-      if (fresh) { wx = fresh; stamp = Date.now(); stale = false; status = "ready"; }
+      wx = fresh; stamp = Date.now(); stale = false; status = "ready";
       alerts = await fetchAlerts();
       save();
     } catch (e) {
-      stale = true;
-      status = Object.keys(wx).length ? "ready" : "failed";
+      stale = true; status = has() ? "ready" : "failed";
     }
     onUpdate();
   }
 
   // ---------- lookups ----------
+  function rec(id) {
+    const l = wx.loc[id];
+    if (l && wx.grids[l.g]) return { h: wx.grids[l.g].h, adj: l.adj, src: "nws" };
+    if (wx.om[id]) return { h: wx.om[id].h, adj: 0, src: "om" };
+    return null;
+  }
+  function windChill(t, w) { return t <= 50 && w >= 3 ? 35.74 + 0.6215 * t - 35.75 * Math.pow(w, 0.16) + 0.4275 * t * Math.pow(w, 0.16) : t; }
+  function shape(r, x) {
+    if (!x || x.t == null) return null;
+    const t = x.t + r.adj;
+    return { t, feel: x.wind != null ? windChill(t, x.wind) : t, pop: x.pop, text: x.text, wind: x.wind, gust: x.gust, snow: x.snow, precip: x.precip };
+  }
   function hourAt(id, iso, plusMin) {
-    const w = wx[id]; if (!w || !w.h || !w.h.time) return null;
-    const i = w.h.time.indexOf(hourKey(iso, plusMin)); if (i < 0) return null;
-    const g = k => (w.h[k] ? w.h[k][i] : null);
-    return { t: g("temperature_2m"), feel: g("apparent_temperature"), pop: g("precipitation_probability"), precip: g("precipitation"), snow: g("snowfall"),
-      code: g("weather_code"), wind: g("wind_speed_10m"), gust: g("wind_gusts_10m"), vis: g("visibility"), frz: g("freezing_level_height") };
+    const r = rec(id); if (!r) return null;
+    return shape(r, r.h[hourKey(iso, plusMin)]);
   }
   function dayAt(id, day) {
-    const w = wx[id]; if (!w || !w.d || !w.d.time) return null;
-    const date = "2026-12-" + day.slice(4);
-    const i = w.d.time.indexOf(date); if (i < 0) return null;
-    const g = k => (w.d[k] ? w.d[k][i] : null);
-    return { code: g("weather_code"), hi: g("temperature_2m_max"), lo: g("temperature_2m_min"), precip: g("precipitation_sum"), snow: g("snowfall_sum"),
-      pop: g("precipitation_probability_max"), gust: g("wind_gusts_10m_max"), rise: g("sunrise"), set: g("sunset") };
+    const r = rec(id); if (!r) return null;
+    const date = "2026-12-" + day.slice(4), hrs = [];
+    for (let h = 0; h < 24; h++) { const x = shape(r, r.h[date + "T" + String(h).padStart(2, "0") + ":00"]); if (x) hrs.push([h, x]); }
+    if (hrs.length < 12) return null;                            // not enough of the day to summarise
+    const ts = hrs.map(([, x]) => x.t), pops = hrs.map(([, x]) => x.pop).filter(v => v != null), gs = hrs.map(([, x]) => x.gust != null ? x.gust : x.wind).filter(v => v != null);
+    const count = {};
+    hrs.filter(([h]) => h >= 7 && h <= 18).forEach(([, x]) => { if (x.text) count[x.text] = (count[x.text] || 0) + 1; });
+    const text = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || "";
+    const s = sun(trip.stops[id].c[1], trip.stops[id].c[0], date);
+    return { text, hi: Math.max(...ts), lo: Math.min(...ts), pop: pops.length ? Math.max(...pops) : null,
+      precip: hrs.reduce((a, [, x]) => a + (x.precip || 0), 0), snow: hrs.reduce((a, [, x]) => a + (x.snow || 0), 0),
+      gust: gs.length ? Math.max(...gs) : null, rise: date + "T" + s.rise, set: date + "T" + s.set, src: r.src };
   }
 
-  const bad = h => h && (isSnow(h.code) || h.code === 66 || h.code === 67 || h.code === 56 || h.code === 57 || (h.gust != null && h.gust >= 35) || (h.snow != null && h.snow > 0.05) || h.code >= 95);
+  const bad = h => h && ((snowy(h.text) && (h.pop == null || h.pop >= 30)) || /thunder|freezing/i.test(h.text) || (h.gust != null && h.gust >= 35) || h.snow > 0.05);
 
   function text(h) {
-    if (!h || h.t == null) return "";
-    const p = [f0(h.t) + "°F" + (h.feel != null && Math.abs(h.feel - h.t) >= 6 ? " (feels " + f0(h.feel) + "°)" : ""), cond(h.code)];
+    if (!h) return "";
+    const p = [f0(h.t) + "°F" + (Math.abs(h.feel - h.t) >= 5 ? " (feels " + f0(h.feel) + "°)" : ""), h.text];
     if (h.wind != null) p.push("wind " + f0(h.wind) + " mph" + (h.gust != null && h.gust - h.wind >= 8 ? ", gusts " + f0(h.gust) : ""));
     if (h.pop != null && h.pop >= 20) p.push(f0(h.pop) + "% precip");
     if (h.snow > 0.05) p.push(h.snow.toFixed(1) + " in snow/h");
-    return p.join(" · ");
+    return p.filter(Boolean).join(" · ");
   }
 
   // ---------- views ----------
-  function evLoc(e) { return e[2] || e[5]; }
+  const evLoc = e => e[2] || e[5];
 
   function line(day, i) {
     const e = D[day] && D[day].ev[i]; if (!e) return "";
@@ -163,38 +261,41 @@
 
   function chip(day, id) {
     const e = D[day] && D[day].ev.find(x => evLoc(x) === id); if (!e) return null;
-    const h = hourAt(id, e[1]); if (!h || h.t == null) return null;
-    return f0(h.t) + "°F" + (isSnow(h.code) ? " snow" : "");
+    const h = hourAt(id, e[1]); if (!h) return null;
+    return f0(h.t) + "°F" + (snowy(h.text) && (h.pop == null || h.pop >= 30) ? " snow" : "");
   }
 
-  const clock = iso => { if (!iso) return ""; const [H, M] = iso.slice(11, 16).split(":"); const h = +H; return (h % 12 || 12) + ":" + M + (h < 12 ? " AM" : " PM"); };
+  const clock = iso => { const [H, M] = iso.slice(11, 16).split(":"); const h = +H; return (h % 12 || 12) + ":" + M + (h < 12 ? " AM" : " PM"); };
 
   function card(day) {
     if (status === "none") return '<p class="note">The trip is over, so there is no forecast to show.</p>';
-    if (status === "loading" && !Object.keys(wx).length) return '<p class="note">Loading the forecast...</p>';
+    if (status === "loading" && !has()) return '<p class="note">Loading the forecast...</p>';
     if (status === "failed") return '<p class="note">Forecast unavailable. It needs a data connection the first time; try again when you have signal.</p>';
+    const srcs = new Set();
     const rows = (CARD[day] || []).map(([id, label]) => {
       const d = dayAt(id, day); if (!d) return "";
-      const wet = d.precip != null && d.precip >= 0.01;
-      const sev = isSnow(d.code) || (d.gust != null && d.gust >= 35) || d.snow > 0.3;
+      srcs.add(d.src);
+      const sev = (snowy(d.text) && (d.pop == null || d.pop >= 30)) || (d.gust != null && d.gust >= 35) || d.snow > 0.3;
       return '<div class="wxr' + (sev ? " bad" : "") + '"><div><b>' + esc(label) + "</b> <small>" + ft(trip.stops[id].z) + " ft</small></div>" +
-        "<div>" + f0(d.hi) + " / " + f0(d.lo) + "°F · " + esc(cond(d.code)) + "</div>" +
-        '<div class="how">' + (d.pop != null ? f0(d.pop) + "% chance of precipitation" : "") + (wet ? ", " + d.precip.toFixed(2) + " in" : "") +
+        "<div>" + f0(d.hi) + " / " + f0(d.lo) + "°F" + (d.text ? " · " + esc(d.text) : "") + "</div>" +
+        '<div class="how">' + (d.pop != null ? f0(d.pop) + "% chance of precipitation" : "") + (d.precip >= 0.01 ? ", " + d.precip.toFixed(2) + " in" : "") +
         (d.snow > 0.05 ? ", " + d.snow.toFixed(1) + " in of snow" : "") + (d.gust != null ? " · gusts to " + f0(d.gust) + " mph" : "") + "</div></div>";
     }).join("");
-    if (!rows) return '<p class="note">No forecast yet for this day. Forecasts reach about 16 days ahead.</p>';
-    const hk = HIKE[day]; let hikeRow = "";
+    if (!rows) return '<p class="note">No forecast yet for this day. Forecasts reach about 7 days ahead.</p>';
+    let hikeRow = "";
+    const hk = HIKE[day];
     if (hk) {
       const iso = day.replace("dec-", "2026-12-") + "T" + hk[1] + ":00-07:00";
       const h = hourAt(hk[0], iso), rim = hourAt("eltovar", iso);
       if (h && rim) { const dt = h.t - rim.t;
-        hikeRow = '<p class="how">At ' + esc(hk[2]) + " at " + clock(iso) + ": " + f0(h.t) + "°F, " + Math.abs(f0(dt)) + "° " + (dt >= 0 ? "warmer" : "colder") + " than the rim. " + esc(cond(h.code)) + ".</p>"; }
+        hikeRow = '<p class="how">At ' + esc(hk[2]) + " at " + clock(iso) + ": " + f0(h.t) + "°F, " + Math.abs(f0(dt)) + "° " + (dt >= 0 ? "warmer" : "colder") + " than the rim. " + esc(h.text) + ".</p>"; }
     }
-    const v = dayAt((CARD[day][0] || [])[0], day);
-    const sun = v && v.rise ? '<p class="how">Sunrise ' + clock(v.rise) + ", sunset " + clock(v.set) + ".</p>" : "";
-    const upd = stamp ? '<p class="note">Open-Meteo forecast, adjusted for each place\'s elevation. ' + (stale ? "Offline copy from " : "Updated ") +
+    const first = dayAt((CARD[day] || [])[0] && CARD[day][0][0], day);
+    const sunRow = first ? '<p class="how">Sunrise ' + clock(first.rise) + ", sunset " + clock(first.set) + ".</p>" : "";
+    const who = [srcs.has("nws") ? "National Weather Service" : "", srcs.has("om") ? "Open-Meteo model" : ""].filter(Boolean).join(" and ");
+    const upd = stamp ? '<p class="note">' + who + ", adjusted for each place's elevation. " + (stale ? "Offline copy from " : "Updated ") +
       new Date(stamp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + '. <button class="lnk" id="wxr">Refresh</button></p>' : "";
-    return rows + hikeRow + sun + upd;
+    return rows + hikeRow + sunRow + upd;
   }
 
   function alertsHtml() {
@@ -210,9 +311,9 @@
   window.GCWX = {
     mount(o) { D = o.days; esc = o.esc; onUpdate = o.onUpdate || onUpdate; },
     load, line, chip, card, alertsHtml,
-    ready() { return Object.keys(wx).length > 0; },
+    ready() { return has(); },
     get status() { return status; },
-    _t: { hourKey, dayKey, range, normalise, text, cond },   // exposed for tests
+    _t: { hourKey, azKey, sun, buildNws, buildOm, normaliseOm, expand, isoHours, parseWind, lapse, text },   // exposed for tests
     _set(w, a) { wx = w; alerts = a || []; status = "ready"; stamp = Date.now(); },
     _init(days, tripData, escFn) { D = days; trip = tripData; if (escFn) esc = escFn; },
   };

@@ -191,6 +191,25 @@ def simplify(pts, tol=1.5):
     return [p for p, kp in zip(pts, keep) if kp]
 
 
+_nws = {}
+
+
+def nws_grid(lng, lat):
+    """National Weather Service forecast gridpoint ("FGZ/61,129") for a location. Static, so cached on disk."""
+    key = "%.4f,%.4f" % (lat, lng)
+    path = os.path.join(CACHE, "nws_grid.json")
+    if not _nws and os.path.exists(path):
+        _nws.update(json.load(open(path)))
+    if key not in _nws:
+        req = urllib.request.Request("https://api.weather.gov/points/" + key, headers={"User-Agent": UA, "Accept": "application/geo+json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            p = json.load(r)["properties"]
+        _nws[key] = "%s/%s,%s" % (p["gridId"], p["gridX"], p["gridY"])
+        os.makedirs(CACHE, exist_ok=True)
+        json.dump(_nws, open(path, "w"))
+    return _nws[key]
+
+
 _dem = {}
 
 
@@ -250,7 +269,7 @@ def main():
 
     out = {
         "attribution": "Roads, trails and places: OpenStreetMap contributors (ODbL). Imagery and elevation: USGS The National Map.",
-        "stops": {k: {"n": v[0], "c": [v[1], v[2]], "x": v[3], "z": v[4] if len(v) > 4 else elevation(v[1], v[2])}
+        "stops": {k: {"n": v[0], "c": [v[1], v[2]], "x": v[3], "z": v[4] if len(v) > 4 else elevation(v[1], v[2]), "g": nws_grid(v[1], v[2])}
                   for k, v in STOPS.items()},
         "routes": routes,
         # minor points shown on the map for a day (not in the schedule)
