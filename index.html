@@ -74,6 +74,21 @@ svg{display:block;width:100%}
 .leaflet-popup-content{font:15px/1.45 system-ui,sans-serif}
 .leaflet-control-layers{font:600 15px system-ui,sans-serif}
 .leaflet-control-layers label{min-height:36px;display:flex;align-items:center}
+#terrain .bar3{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.ex3{display:flex;gap:8px;align-items:center;font-weight:600}
+.ex3 input{width:110px;accent-color:var(--red)}
+#m3{height:max(380px,64vh);border-radius:14px;background:#e9d5b5;position:relative;z-index:0}
+.legs{list-style:none;margin:8px 0;padding:0}
+.legs button{font:inherit;display:flex;gap:10px;align-items:center;width:100%;min-height:44px;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);color:var(--ink);cursor:pointer;padding:6px 4px}
+.legs small{color:var(--mut);margin-left:auto;white-space:nowrap}
+.sw{flex:none;width:30px;height:0;border-top:5px solid var(--c)}
+.sw.m-f{border-top-style:dotted}.sw.m-s,.sw.m-h{border-top-style:dashed}
+.p3pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:3px solid #fff;color:#fff;font:800 14px system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.5);padding:0;cursor:pointer}
+.p3x{display:flex;align-items:center;gap:4px;pointer-events:none}
+.p3x i{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #333}
+.p3x span{font:700 12px system-ui,sans-serif;background:rgba(255,255,255,.9);color:#222;padding:1px 5px;border-radius:5px;white-space:nowrap}
+#terrain .maplibregl-popup-content{font:15px/1.45 system-ui,sans-serif;color:#2b1b14}
+#prof3 svg{width:100%;height:auto}
 .lkey{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:8px 2px 0}
 .lkey span::before{content:"";display:inline-block;width:28px;border-top:4px solid var(--mut);vertical-align:middle;margin-right:6px}
 .lkey .f::before{border-top-style:dotted}.lkey .s::before{border-top-style:dashed}
@@ -100,6 +115,7 @@ svg{display:block;width:100%}
 <div class="seg sm" role="group" aria-label="Map view" style="margin:0">
 <button id="v-village" data-v="village">Village map layers</button>
 <button id="v-overview" data-v="overview">Trip overview</button>
+<button id="v-terrain" data-v="terrain">3D terrain</button>
 </div>
 
 </div>
@@ -108,6 +124,21 @@ svg{display:block;width:100%}
 <div class="lkey"><span>Drive</span><span class="f">On foot</span><span class="s">Shuttle or trail below the rim</span></div>
 <p class="note" id="mapnote">Turn the Dec 29 and Dec 30 layers on or off in the box on the map. Tap a stop or a line for details. Stops are placed by eye on the drawing, so lines are approximate. Tags at the edges point to stops off this map.</p>
 <p class="note">Base map: <a href="https://www.grandcanyonlodges.com/content/uploads/2018/01/SR-Village-Map.jpg">the park lodges' village map</a>.</p>
+</div>
+<div id="terrain" hidden>
+<div class="bar3">
+<div class="seg sm" role="group" aria-label="3D base" style="margin:0"><button data-b="sat">Satellite</button><button data-b="relief">Relief</button></div>
+<label class="ex3">Height <input type="range" id="ex3" min="1" max="3" step="0.25" value="1.5"></label>
+<button class="btn" id="fly3" disabled>Fly the day</button>
+<button class="btn" id="rs3">Reset view</button>
+</div>
+<div id="m3" aria-label="3D terrain map of the day's stops and routes"></div>
+<p class="cap" id="cap3" aria-live="polite"></p>
+<ul class="legs" id="legs3"></ul>
+<div class="trail" id="prof3" style="margin-top:8px"></div>
+<p class="note">Drag to pan, pinch to zoom, two fingers to tilt and turn. Tap a route above to fly along it. Routes follow OpenStreetMap roads and trails, so the miles are real road miles.</p>
+<button class="btn" id="off3">Save 3D map for offline</button>
+<p class="note">Imagery and elevation: USGS The National Map. Roads, trails and places: OpenStreetMap contributors.</p>
 </div>
 <div id="overview" hidden>
 <div class="scroller" style="padding:8px"><svg id="ov" role="img" aria-label="Trip overview map"></svg></div>
@@ -147,6 +178,7 @@ svg{display:block;width:100%}
 </main>
 
 <script src="leaflet/leaflet.js"></script>
+<script src="map3d.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -238,7 +270,7 @@ const D={
 };
 const PACK=["Traction spikes for each of you","Waterproof shoes and wool socks","Base layer, fleece, puffy, rain shell","Warm hat, gloves, buff","Daypacks with 1.5 to 2 L of water each","Snacks and trail lunches","Headlamps","Sunglasses and sunscreen","Lip balm and lotion","Trekking poles","Phone battery packs","First-aid kit with blister pads","Hand warmers and a thermos","Car: blanket, water, ice scraper","License and the card the car is on"];
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let day="dec-29",view=ls.get("gc-view","village");if(view!="village"&&view!="overview")view="village";
+let day="dec-29",view=ls.get("gc-view","village");if(!["village","overview","terrain"].includes(view))view="village";
 
 // Next up
 function next(){
@@ -310,11 +342,23 @@ function draw(){
 }
 const ro=new ResizeObserver(draw);ro.observe(svg);
 
+function nums3(id){const n={};let c=0;D[id].ev.forEach(e=>{if(e[2]&&!(e[2] in n))n[e[2]]=++c});return n}
+function renderSched(){
+ const d=D[day],mk=marks[day]||{},n3=nums3(day),col=day=="dec-30"?C30:C29;
+ $("sched").innerHTML=d.ev.map((e,i)=>{
+  let tag="";
+  if(view=="terrain"){if(e[2]&&n3[e[2]])tag=`<span class="num" style="background:${col}">${n3[e[2]]}</span>`}
+  else{const r=e[2]&&mk[e[2]];tag=r?(r.n?`<span class="num" style="background:${col}">${r.n}</span>`:`<span class="num e" style="background:${col}">→</span>`):""}
+  return `<li data-i="${i}"><span class="t">${esc(e[0])}</span><div><b>${tag}${esc(e[3])}</b><div class="how">${esc(e[4])}</div></div></li>`}).join("");
+}
 function setView(v){
- view=v;ls.set("gc-view",v);
+ const was=view;view=v;ls.set("gc-view",v);
  document.querySelectorAll("[data-v]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v==v));
- $("village").hidden=v!="village";$("overview").hidden=v!="overview";
- if(v=="village")setTimeout(()=>map.invalidateSize(),0);else draw();
+ $("village").hidden=v!="village";$("overview").hidden=v!="overview";$("terrain").hidden=v!="terrain";
+ if(v=="village")setTimeout(()=>map.invalidateSize(),0);
+ else if(v=="overview")draw();
+ else GC3D.init().then(()=>{GC3D.resize();GC3D.setDay(day,nums3(day))}).catch(()=>{});
+ if((was=="terrain")!=(v=="terrain"))renderSched();
 }
 
 function show(id){
@@ -322,10 +366,7 @@ function show(id){
  document.querySelectorAll("[data-d]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.d==id));
  $("dtitle").textContent=d.title;$("dsub").textContent=d.sub;
  const mk=marks[id]||{};
- $("sched").innerHTML=d.ev.map((e,i)=>{
-  const r=e[2]&&mk[e[2]];const col=id=="dec-30"?C30:C29;
-  const tag=r?(r.n?`<span class="num" style="background:${col}">${r.n}</span>`:`<span class="num e" style="background:${col}">→</span>`):"";
-  return `<li data-i="${i}"><span class="t">${esc(e[0])}</span><div><b>${tag}${esc(e[3])}</b><div class="how">${esc(e[4])}</div></div></li>`}).join("");
+ renderSched();
  const tr=d.trail;$("trail").hidden=!tr;
  if(tr)$("trail").innerHTML=`<h2>${esc(tr.name)}</h2><p class="back">${esc(tr.back)}</p>`+tr.steps.map(([n,ds,ft])=>`<div class="step"><div><b>${esc(n)}</b><div class="how">${esc(ds)}</div></div><div class="bar" style="width:${Math.max(6,ft/1120*100)}%">${ft?"−"+ft.toLocaleString()+" ft":""}</div></div>`).join("")+`<p class="how" style="margin-top:8px">${esc(tr.note)} The climb up takes about twice as long as the walk down.</p>`;
  // focus the day's layer on the map
@@ -335,12 +376,14 @@ function show(id){
  }
  if(!d.ov&&view=="overview")setView("village");
  $("v-overview").disabled=!d.ov;
+ if(view=="terrain")GC3D.setDay(id,nums3(id));
  draw();
 }
 $("sched").addEventListener("click",e=>{
  const li=e.target.closest("li");if(!li)return;
  document.querySelectorAll("#sched li").forEach(x=>x.classList.toggle("on",x===li));
  const ev=D[day].ev[+li.dataset.i],r=ev[2]&&marks[day]&&marks[day][ev[2]];
+ if(view=="terrain"){if(ev[2])GC3D.focus(ev[2]);return}
  if(r){if(view!="village")setView("village");if(!map.hasLayer(layers[day]))layers[day].addTo(map);map.setView(r.m.getLatLng(),Math.max(map.getZoom(),0));r.m.openPopup()}
 });
 document.querySelectorAll("[data-d]").forEach(b=>b.addEventListener("click",()=>{location.hash=b.dataset.d}));
@@ -357,6 +400,7 @@ $("pack").addEventListener("change",e=>{const m=e.target.id.match(/^pk(\d+)$/);i
 $("clr").addEventListener("click",()=>{ticks={};ls.set("gc-pack",ticks);pack()});
 
 function today(){const az=new Date(Date.now()-7*36e5),m=az.getUTCMonth(),dd=az.getUTCDate(),y=az.getUTCFullYear();return y==2026&&m==11&&dd>=28&&dd<=31?"dec-"+dd:null}
+GC3D.mount({days:D,esc,colors:{"dec-29":C29,"dec-30":C30}});
 pack();next();setInterval(next,60000);
 setView(view);show(location.hash.slice(1)||today()||"dec-29");
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
