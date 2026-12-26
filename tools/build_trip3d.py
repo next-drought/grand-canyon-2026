@@ -36,6 +36,9 @@ STOPS = {
     "gv":      ("Grandview Point", -111.98776, 35.99848, 1),
     "mo":      ("Moran Point", -111.92427, 36.00521, 1),
     "dvd":     ("Desert View Watchtower", -111.82621, 36.04401, 0),
+    # weather-only locations (x=2): not drawn on the maps; elevation given in metres
+    "phx":     ("Phoenix Sky Harbor", -112.0116, 33.4343, 2, 337),
+    "flg":     ("Flagstaff", -111.6513, 35.1983, 2, 2106),
 }
 
 # (mode, label, [stop ids], optional name filter for trails)
@@ -188,6 +191,32 @@ def simplify(pts, tol=1.5):
     return [p for p, kp in zip(pts, keep) if kp]
 
 
+_dem = {}
+
+
+def elevation(lng, lat, z=14):
+    """Ground elevation in metres from data/terrain.pmtiles (Terrarium PNG), bilinear."""
+    import io
+    import numpy as np
+    from PIL import Image
+    from pmtiles.reader import Reader, MmapSource
+    if "r" not in _dem:
+        _dem["f"] = open(os.path.join(ROOT, "data", "terrain.pmtiles"), "rb")
+        _dem["r"] = Reader(MmapSource(_dem["f"]))
+    n = 2 ** z
+    fx = (lng + 180) / 360 * n
+    sn = math.sin(math.radians(lat))
+    fy = (0.5 - math.log((1 + sn) / (1 - sn)) / (4 * math.pi)) * n
+    x, y = int(fx), int(fy)
+    if (x, y) not in _dem:
+        _dem[(x, y)] = np.asarray(Image.open(io.BytesIO(_dem["r"].get(z, x, y))).convert("RGB"), dtype=np.float64)
+    a = _dem[(x, y)]
+    px, py = min(254.999, max(0, (fx - x) * 256 - .5)), min(254.999, max(0, (fy - y) * 256 - .5))
+    x0, y0, tx, ty = int(px), int(py), px - int(px), py - int(py)
+    v = lambda i, j: a[y0 + j, x0 + i, 0] * 256 + a[y0 + j, x0 + i, 1] + a[y0 + j, x0 + i, 2] / 256 - 32768
+    return round((v(0, 0) * (1 - tx) + v(1, 0) * tx) * (1 - ty) + (v(0, 1) * (1 - tx) + v(1, 1) * tx) * ty)
+
+
 def main():
     ways = load_highways()
     graphs = {}
@@ -221,10 +250,11 @@ def main():
 
     out = {
         "attribution": "Roads, trails and places: OpenStreetMap contributors (ODbL). Imagery and elevation: USGS The National Map.",
-        "stops": {k: {"n": v[0], "c": [v[1], v[2]], "x": v[3]} for k, v in STOPS.items()},
+        "stops": {k: {"n": v[0], "c": [v[1], v[2]], "x": v[3], "z": v[4] if len(v) > 4 else elevation(v[1], v[2])}
+                  for k, v in STOPS.items()},
         "routes": routes,
         # minor points shown on the map for a day (not in the schedule)
-        "extra": {day: sorted({i for _, _, ids, _ in specs for i in ids if STOPS[i][3]}) for day, specs in ROUTES.items()},
+        "extra": {day: sorted({i for _, _, ids, _ in specs for i in ids if STOPS[i][3] == 1}) for day, specs in ROUTES.items()},
     }
     os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
     path = os.path.join(ROOT, "data", "trip3d.json")

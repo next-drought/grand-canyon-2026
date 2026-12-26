@@ -89,6 +89,22 @@ svg{display:block;width:100%}
 .p3x span{font:700 12px system-ui,sans-serif;background:rgba(255,255,255,.9);color:#222;padding:1px 5px;border-radius:5px;white-space:nowrap}
 #terrain .maplibregl-popup-content{font:15px/1.45 system-ui,sans-serif;color:#2b1b14}
 #prof3 svg{width:100%;height:auto}
+#rmap{height:max(380px,64vh);border-radius:14px;background:#2a1c16;position:relative;z-index:0}
+.wxt{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}
+.wxt input{width:22px;height:22px;accent-color:var(--red)}
+.wxchip{display:inline-block;white-space:nowrap;background:#fff;color:#222;font:700 12px system-ui,sans-serif;padding:1px 6px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+#m3 .p3pin[data-w]::after{content:attr(data-w);position:absolute;left:34px;top:50%;transform:translateY(-50%);background:#fff;color:#222;font:700 12px system-ui,sans-serif;padding:1px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.45);pointer-events:none}
+#m3:not(.wxon) .p3pin[data-w]::after{display:none}
+.wxcard{background:var(--pan);border-radius:14px;padding:12px 14px;margin:10px 0}
+.wxcard h2{font-size:18px;margin:0 0 6px}
+.wxr{padding:6px 0;border-top:1px solid var(--line)}.wxr:first-of-type{border-top:0}
+.wxr.bad,.wxl.bad{border-left:4px solid var(--red);padding-left:8px}
+.wxl{color:var(--mut);font-size:14px;margin-top:2px}
+.lnk{font:inherit;background:none;border:0;padding:8px 4px;color:var(--blue);text-decoration:underline;cursor:pointer;min-height:44px}
+.alert{border-radius:12px;padding:10px 14px;margin:8px 0;background:var(--pan);border:2px solid var(--line)}
+.alert.s-Extreme,.alert.s-Severe{border-color:var(--red)}.alert.s-Moderate{border-color:#d9922b}
+.alert summary{cursor:pointer;min-height:32px}.alert p{margin:6px 0 0;font-size:14px}
+.offbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .lkey{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:8px 2px 0}
 .lkey span::before{content:"";display:inline-block;width:28px;border-top:4px solid var(--mut);vertical-align:middle;margin-right:6px}
 .lkey .f::before{border-top-style:dotted}.lkey .s::before{border-top-style:dashed}
@@ -109,21 +125,30 @@ svg{display:block;width:100%}
 </div></header>
 
 <main>
+<section class="band" style="padding-block:0" id="alertband" hidden><div class="wrap" id="alerts"></div></section>
 <section class="band" style="padding-top:0"><div class="wrap grid">
 <div>
 <div class="tools">
 <div class="seg sm" role="group" aria-label="Map view" style="margin:0">
-<button id="v-village" data-v="village">Village map layers</button>
-<button id="v-overview" data-v="overview">Trip overview</button>
+<button id="v-map" data-v="map">Map</button>
 <button id="v-terrain" data-v="terrain">3D terrain</button>
 </div>
-
+<label class="wxt"><input type="checkbox" id="wxchk"> Weather on map</label>
 </div>
-<div id="village">
+<div id="mapview">
+<div class="bar3" style="margin-bottom:8px"><div class="seg sm" role="group" aria-label="Base map" style="margin:0"><button data-m="sat">Satellite</button><button data-m="draw">Village drawing</button></div></div>
+<div id="rview">
+<div id="rmap" aria-label="Satellite map of the day's stops and routes"></div>
+<p class="cap" id="rcap"></p>
+<div class="lkey"><span>Drive</span><span class="f">On foot</span><span class="s">Shuttle or trail below the rim</span></div>
+<p class="note">Real positions on USGS imagery. Routes follow OpenStreetMap roads and trails, so the miles are real road miles. Tap a stop or a line for details. Switch to the village drawing for the park lodges' illustrated map of the village.</p>
+</div>
+<div id="village" hidden>
 <div id="lmap" aria-label="Village map with the Dec 29 and Dec 30 layers"></div>
 <div class="lkey"><span>Drive</span><span class="f">On foot</span><span class="s">Shuttle or trail below the rim</span></div>
 <p class="note" id="mapnote">Turn the Dec 29 and Dec 30 layers on or off in the box on the map. Tap a stop or a line for details. Stops are placed by eye on the drawing, so lines are approximate. Tags at the edges point to stops off this map.</p>
 <p class="note">Base map: <a href="https://www.grandcanyonlodges.com/content/uploads/2018/01/SR-Village-Map.jpg">the park lodges' village map</a>.</p>
+</div>
 </div>
 <div id="terrain" hidden>
 <div class="bar3">
@@ -137,17 +162,14 @@ svg{display:block;width:100%}
 <ul class="legs" id="legs3"></ul>
 <div class="trail" id="prof3" style="margin-top:8px"></div>
 <p class="note">Drag to pan, pinch to zoom, two fingers to tilt and turn. Tap a route above to fly along it. Routes follow OpenStreetMap roads and trails, so the miles are real road miles.</p>
-<button class="btn" id="off3">Save 3D map for offline</button>
 <p class="note">Imagery and elevation: USGS The National Map. Roads, trails and places: OpenStreetMap contributors.</p>
 </div>
-<div id="overview" hidden>
-<div class="scroller" style="padding:8px"><svg id="ov" role="img" aria-label="Trip overview map"></svg></div>
-<p class="note">Stops sit at their real positions. Lines run straight between them, not along the roads.</p>
-</div>
+<div class="offbar"><button class="btn" id="off">Save maps for offline</button><span class="note" id="offs"></span></div>
 </div>
 <div>
 <h2 id="dtitle"></h2>
 <p class="how" id="dsub"></p>
+<div class="wxcard" id="wxcard"><h2>Forecast</h2><div id="wxbody"></div></div>
 <ol class="sched" id="sched"></ol>
 <div class="trail" id="trail"></div>
 </div>
@@ -173,11 +195,15 @@ svg{display:block;width:100%}
 </div></section>
 
 <section class="band"><div class="wrap">
-<p class="note">Miles are estimates from the park's posted road lengths. Hours come from park and lodge pages read Dec 23. Every timed stop is also on your Google Calendar. Open this page once with a data connection and it will keep working with no signal.</p>
+<p class="note">Miles are estimates from the park's posted road lengths. Hours come from park and lodge pages read Dec 23. Every timed stop is also on your Google Calendar. Open this page once with a data connection and it will keep working with no signal. The forecast needs signal to refresh; the last copy is kept.</p>
 </div></section>
 </main>
 
 <script src="leaflet/leaflet.js"></script>
+<script src="vendor/pmtiles/pmtiles.js"></script>
+<script src="tiles.js"></script>
+<script src="region.js"></script>
+<script src="weather.js"></script>
 <script src="map3d.js"></script>
 <script>
 {
@@ -219,21 +245,14 @@ const LINES={
   ["d",[[300,412],[400,430],[560,445],[690,450],[750,455],[900,470],[1060,490],[1090,545],[1250,550],[1430,560]],"Drive east to Desert View Drive, then about 23 mi to Desert View"]
  ]
 };
-const G={
- hotel:{n:"Hotel",a:35.9713171,o:-112.1283223},vc:{n:"Visitor Center",a:36.0586111,o:-112.1063889},
- sk:{n:"South Kaibab Trailhead",a:36.05294,o:-112.08386},hopi:{n:"Hopi Point",a:36.0743964,o:-112.1549687},
- ba:{n:"Bright Angel Trailhead",a:36.0574094,o:-112.1436028},gv:{n:"Grandview Point",a:35.9984667,o:-111.9877556},
- mo:{n:"Moran Point",a:36.0051384,o:-111.9242743},dv:{n:"Desert View",a:36.0440058,o:-111.8253721}
-};
 const D={
- "dec-28":{title:"Fly in and drive up",sub:"About 230 miles, 3.5 to 4 hours of driving.",ov:null,
+ "dec-28":{title:"Fly in and drive up",sub:"About 230 miles, 3.5 to 4 hours of driving.",
   ev:[
-   ["2:00 PM","2026-12-28T14:00:00-07:00",null,"Pick up the Thrifty car","Phoenix Sky Harbor. Drive north on I-17."],
-   ["4:30 PM","2026-12-28T16:30:00-07:00",null,"Stop in Flagstaff","Dinner, fuel, water, snacks and trail lunches. Traction spikes if you still need them."],
-   ["6:45 PM","2026-12-28T18:45:00-07:00",null,"Check in at the hotel","I-40 to Williams, then AZ-64 north. Last hour in the dark: slow down and watch for elk."]
+   ["2:00 PM","2026-12-28T14:00:00-07:00",null,"Pick up the Thrifty car","Phoenix Sky Harbor. Drive north on I-17.","phx"],
+   ["4:30 PM","2026-12-28T16:30:00-07:00",null,"Stop in Flagstaff","Dinner, fuel, water, snacks and trail lunches. Traction spikes if you still need them.","flg"],
+   ["6:45 PM","2026-12-28T18:45:00-07:00",null,"Check in at the hotel","I-40 to Williams, then AZ-64 north. Last hour in the dark: slow down and watch for elk.","hotel"]
   ]},
  "dec-29":{title:"Sunrise, South Kaibab, sunset at Hopi Point",sub:"About 20 to 25 miles of driving. Park at the Visitor Center all day.",
-  ov:{pins:["hotel","vc","sk","hopi"],legs:[["hotel","vc","d","7 mi"],["vc","sk","s",""],["vc","hopi","d","5 mi"]],scale:2},
   ev:[
    ["7:00 AM","2026-12-29T07:00:00-07:00","hotel","Leave the hotel","Drive 7 mi. Pay $35 at the park gate, good for 7 days."],
    ["7:10 AM","2026-12-29T07:10:00-07:00","vcp","Park at the Visitor Center","Lot 1, for the whole day."],
@@ -248,7 +267,6 @@ const D={
   ],
   trail:{name:"South Kaibab Trail",back:"Turn back by 12:30 PM",note:"No water on the trail. Carry 1.5 to 2 liters each.",steps:[["Trailhead","0 mi",0],["Ooh Aah Point","0.9 mi, 790 ft down",790],["Cedar Ridge","1.5 mi, 1,120 ft down",1120]]}},
  "dec-30":{title:"Bright Angel, then Desert View",sub:"About 60 miles of driving, most of it on Desert View Drive.",
-  ov:{pins:["hotel","ba","gv","mo","dv"],legs:[["hotel","ba","d","8 mi"],["ba","gv","d","11 mi"],["gv","mo","d","7 mi"],["mo","dv","d","7 mi"]],scale:5},
   ev:[
    ["8:00 AM","2026-12-30T08:00:00-07:00","hotel","Leave the hotel","Drive about 8 mi to the village."],
    ["8:30 AM","2026-12-30T08:30:00-07:00","balodge","Park near Bright Angel Lodge","Fill water bottles before the hike."],
@@ -261,16 +279,18 @@ const D={
    ["6:15 PM","2026-12-30T18:15:00-07:00","hotel","Drive back to the hotel","About 30 mi in the dark. Watch for elk. Pack the car tonight."]
   ],
   trail:{name:"Bright Angel Trail",back:"Turn back by 12:00 PM",note:"Out and back, 3 miles in all, 2 to 4 hours.",steps:[["Trailhead","0 mi",0],["1.5 Mile Resthouse","1.5 mi, 1,120 ft down",1120]]}},
- "dec-31":{title:"Drive back and fly home",sub:"Snow and rain are in the forecast. Check roads first: AZ 511, or the park road line 928-638-7496.",ov:null,
+ "dec-31":{title:"Drive back and fly home",sub:"Snow and rain are in the forecast. Check roads first: AZ 511, or the park road line 928-638-7496.",
   ev:[
-   ["7:30 AM","2026-12-31T07:30:00-07:00",null,"Leave the hotel","Check out early. About 230 miles to Phoenix."],
-   ["12:00 PM","2026-12-31T12:00:00-07:00",null,"Return the car","Phoenix Sky Harbor. Give security extra time today."],
-   ["2:30 PM","2026-12-31T14:30:00-07:00",null,"Flight to Austin","Southwest, lands 5:40 PM Austin time."]
+   ["7:30 AM","2026-12-31T07:30:00-07:00",null,"Leave the hotel","Check out early. About 230 miles to Phoenix.","hotel"],
+   ["12:00 PM","2026-12-31T12:00:00-07:00",null,"Return the car","Phoenix Sky Harbor. Give security extra time today.","phx"],
+   ["2:30 PM","2026-12-31T14:30:00-07:00",null,"Flight to Austin","Southwest, lands 5:40 PM Austin time.","phx"]
   ]}
 };
 const PACK=["Traction spikes for each of you","Waterproof shoes and wool socks","Base layer, fleece, puffy, rain shell","Warm hat, gloves, buff","Daypacks with 1.5 to 2 L of water each","Snacks and trail lunches","Headlamps","Sunglasses and sunscreen","Lip balm and lotion","Trekking poles","Phone battery packs","First-aid kit with blister pads","Hand warmers and a thermos","Car: blanket, water, ice scraper","License and the card the car is on"];
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let day="dec-29",view=ls.get("gc-view","village");if(!["village","overview","terrain"].includes(view))view="village";
+let day="dec-29",view=ls.get("gc-view","map"),mm=ls.get("gc-mm","sat"),wxOn=ls.get("gc-wxon",true);
+if(view=="village"){view="map";mm="draw"}else if(view=="overview"){view="map";mm="sat"}else if(view!="map"&&view!="terrain")view="map";
+if(mm!="sat"&&mm!="draw")mm="sat";
 
 // Next up
 function next(){
@@ -319,46 +339,46 @@ function setBase(url){
  base=L.imageOverlay(url,BOUNDS,{interactive:false}).addTo(map);base.bringToBack();
 }
 
-// Overview SVG
-const svg=$("ov");
-function draw(){
- const o=D[day].ov;
- if(!o){svg.innerHTML="";svg.setAttribute("height",0);return}
- const w=svg.clientWidth||600,k=Math.cos(36.05*Math.PI/180);
- const pts=o.pins.map(i=>G[i]),xs=pts.map(p=>p.o*k),ys=pts.map(p=>-p.a);
- const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
- const pl=24,pr=Math.min(170,w*.34),pt=34,pb=44;let s=(w-pl-pr)/(x1-x0),h=Math.round((y1-y0)*s+pt+pb);
- if(h>480){h=480;s=(h-pt-pb)/(y1-y0)}if(h<300)h=300;
- const ox=pl+((w-pl-pr)-(x1-x0)*s)/2,oy=pt+((h-pt-pb)-(y1-y0)*s)/2;
- const X=p=>ox+(p.o*k-x0)*s,Y=p=>oy+(-p.a-y0)*s;
- svg.setAttribute("viewBox",`0 0 ${w} ${h}`);svg.setAttribute("height",h);
- let g="";
- o.legs.forEach(([a,b,m,l])=>{const A=G[a],B=G[b];g+=`<line x1="${X(A)}" y1="${Y(A)}" x2="${X(B)}" y2="${Y(B)}" stroke="${m=="d"?"var(--red)":"var(--blue)"}" stroke-width="4" stroke-linecap="round" ${m=="s"?'stroke-dasharray="8 7"':""}/>`;if(l)g+=`<text x="${(X(A)+X(B))/2+8}" y="${(Y(A)+Y(B))/2-6}" font-size="13" font-weight="600" fill="var(--mut)">${esc(l)}</text>`});
- o.pins.forEach(i=>{const p=G[i],x=X(p),y=Y(p),r=x+18+p.n.length*7.2<w;g+=`<circle cx="${x}" cy="${y}" r="8" fill="var(--ink)"/><text x="${r?x+14:x-14}" y="${y+5}" text-anchor="${r?"start":"end"}" font-size="14" font-weight="600" fill="var(--ink)">${esc(p.n)}</text>`});
- const bar=o.scale*(s/69);
- g+=`<g transform="translate(${pl} ${h-18})"><line x1="0" y1="0" x2="${bar}" y2="0" stroke="var(--ink)" stroke-width="3"/><text x="${bar+8}" y="5" font-size="13" fill="var(--mut)">${o.scale} miles</text></g><text x="12" y="${pt-12}" font-size="13" fill="var(--mut)">Red: drive · Blue dashes: park shuttle</text>`;
- g+=`<g transform="translate(${w-26} 30)"><path d="M0 -16 L7 6 L0 1 L-7 6 Z" fill="var(--ink)"/><text y="22" text-anchor="middle" font-size="13" font-weight="800" fill="var(--ink)">N</text></g>`;
- svg.innerHTML=g;
-}
-const ro=new ResizeObserver(draw);ro.observe(svg);
-
 function nums3(id){const n={};let c=0;D[id].ev.forEach(e=>{if(e[2]&&!(e[2] in n))n[e[2]]=++c});return n}
+const satNums=()=>view=="terrain"||mm=="sat";
 function renderSched(){
  const d=D[day],mk=marks[day]||{},n3=nums3(day),col=day=="dec-30"?C30:C29;
  $("sched").innerHTML=d.ev.map((e,i)=>{
   let tag="";
-  if(view=="terrain"){if(e[2]&&n3[e[2]])tag=`<span class="num" style="background:${col}">${n3[e[2]]}</span>`}
+  if(satNums()){if(e[2]&&n3[e[2]])tag=`<span class="num" style="background:${col}">${n3[e[2]]}</span>`}
   else{const r=e[2]&&mk[e[2]];tag=r?(r.n?`<span class="num" style="background:${col}">${r.n}</span>`:`<span class="num e" style="background:${col}">→</span>`):""}
-  return `<li data-i="${i}"><span class="t">${esc(e[0])}</span><div><b>${tag}${esc(e[3])}</b><div class="how">${esc(e[4])}</div></div></li>`}).join("");
+  return `<li data-i="${i}"><span class="t">${esc(e[0])}</span><div><b>${tag}${esc(e[3])}</b><div class="how">${esc(e[4])}</div>${GCWX.line(day,i)}</div></li>`}).join("");
 }
 function setView(v){
- const was=view;view=v;ls.set("gc-view",v);
+ view=v;ls.set("gc-view",v);
  document.querySelectorAll("[data-v]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v==v));
- $("village").hidden=v!="village";$("overview").hidden=v!="overview";$("terrain").hidden=v!="terrain";
- if(v=="village")setTimeout(()=>map.invalidateSize(),0);
- else if(v=="overview")draw();
- else GC3D.init().then(()=>{GC3D.resize();GC3D.setDay(day,nums3(day))}).catch(()=>{});
- if((was=="terrain")!=(v=="terrain"))renderSched();
+ $("mapview").hidden=v!="map";$("terrain").hidden=v!="terrain";
+ if(v=="map")setMM(mm);
+ else{renderSched();GC3D.init().then(()=>{GC3D.resize();GC3D.setDay(day,nums3(day))}).catch(()=>{})}
+}
+function setMM(m){
+ mm=m;ls.set("gc-mm",m);
+ document.querySelectorAll("[data-m]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m==m));
+ $("rview").hidden=m!="sat";$("village").hidden=m!="draw";
+ renderSched();
+ if(m=="draw"){setTimeout(()=>map.invalidateSize(),0);drawWxV()}
+ else GCR.init().then(()=>{GCR.resize();GCR.setDay(day,nums3(day))}).catch(()=>{});
+}
+
+// Weather: chips on the village drawing, and glue for the other views
+const wxV=L.layerGroup();
+function drawWxV(){
+ wxV.clearLayers();
+ const mk=marks[day]||{};
+ for(const id in mk){const t=GCWX.chip(day,id);if(t)L.marker(mk[id].m.getLatLng(),{interactive:false,keyboard:false,icon:L.divIcon({className:"",html:`<span class="wxchip">${esc(t)}</span>`,iconSize:null,iconAnchor:[-14,10]})}).addTo(wxV)}
+ if(wxOn&&mm=="draw")wxV.addTo(map);else map.removeLayer(wxV);
+}
+function wxApply(){
+ $("wxbody").innerHTML=GCWX.card(day);
+ const al=GCWX.alertsHtml();$("alerts").innerHTML=al;$("alertband").hidden=!al;
+ renderSched();
+ const fn=id=>GCWX.chip(day,id);
+ GCR.setWeather(fn);GC3D.setWeather(fn);drawWxV();
 }
 
 function show(id){
@@ -369,25 +389,38 @@ function show(id){
  renderSched();
  const tr=d.trail;$("trail").hidden=!tr;
  if(tr)$("trail").innerHTML=`<h2>${esc(tr.name)}</h2><p class="back">${esc(tr.back)}</p>`+tr.steps.map(([n,ds,ft])=>`<div class="step"><div><b>${esc(n)}</b><div class="how">${esc(ds)}</div></div><div class="bar" style="width:${Math.max(6,ft/1120*100)}%">${ft?"−"+ft.toLocaleString()+" ft":""}</div></div>`).join("")+`<p class="how" style="margin-top:8px">${esc(tr.note)} The climb up takes about twice as long as the walk down.</p>`;
- // focus the day's layer on the map
+ // focus the day's layer on the village drawing
  if(layers[id]){
   for(const k in layers){if(k==id)layers[k].addTo(map);else map.removeLayer(layers[k])}
   const ps=Object.values(mk).map(r=>r.m.getLatLng());if(ps.length)map.fitBounds(L.latLngBounds(ps).pad(.25));
  }
- if(!d.ov&&view=="overview")setView("village");
- $("v-overview").disabled=!d.ov;
+ $("wxbody").innerHTML=GCWX.card(id);
+ drawWxV();
  if(view=="terrain")GC3D.setDay(id,nums3(id));
- draw();
+ else if(mm=="sat")GCR.setDay(id,nums3(id));
+ const fn=x=>GCWX.chip(id,x);GCR.setWeather(fn);GC3D.setWeather(fn);
 }
 $("sched").addEventListener("click",e=>{
  const li=e.target.closest("li");if(!li)return;
  document.querySelectorAll("#sched li").forEach(x=>x.classList.toggle("on",x===li));
  const ev=D[day].ev[+li.dataset.i],r=ev[2]&&marks[day]&&marks[day][ev[2]];
  if(view=="terrain"){if(ev[2])GC3D.focus(ev[2]);return}
- if(r){if(view!="village")setView("village");if(!map.hasLayer(layers[day]))layers[day].addTo(map);map.setView(r.m.getLatLng(),Math.max(map.getZoom(),0));r.m.openPopup()}
+ if(mm=="sat"){if(ev[2]){if(view!="map")setView("map");GCR.focus(ev[2])}return}
+ if(r){if(view!="map")setView("map");if(!map.hasLayer(layers[day]))layers[day].addTo(map);map.setView(r.m.getLatLng(),Math.max(map.getZoom(),0));r.m.openPopup()}
 });
 document.querySelectorAll("[data-d]").forEach(b=>b.addEventListener("click",()=>{location.hash=b.dataset.d}));
 document.querySelectorAll("[data-v]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.v)));
+document.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click",()=>setMM(b.dataset.m)));
+$("wxchk").checked=wxOn;$("m3").classList.toggle("wxon",wxOn);
+$("wxchk").addEventListener("change",e=>{wxOn=e.target.checked;ls.set("gc-wxon",wxOn);GCR.showWeather(wxOn);GC3D.showWeather(wxOn);drawWxV()});
+$("wxcard").addEventListener("click",e=>{if(e.target.id=="wxr")GCWX.load(true)});
+// offline map download (shared by the satellite map and the 3D view)
+GCT.savedOffline().then(ok=>{if(ok){$("off").disabled=true;$("off").textContent="Maps saved for offline";$("offs").textContent="Reload once to use the saved copy."}});
+$("off").addEventListener("click",async()=>{
+ const b=$("off");b.disabled=true;
+ try{await GCT.saveOffline(t=>{b.textContent=t});b.textContent="Maps saved for offline";$("offs").textContent="Reload the page to use the saved copy."}
+ catch(e){b.disabled=false;b.textContent="Save failed, tap to retry"}
+});
 addEventListener("hashchange",()=>show(location.hash.slice(1)));
 
 // Base map picture (bundled)
@@ -401,8 +434,14 @@ $("clr").addEventListener("click",()=>{ticks={};ls.set("gc-pack",ticks);pack()})
 
 function today(){const az=new Date(Date.now()-7*36e5),m=az.getUTCMonth(),dd=az.getUTCDate(),y=az.getUTCFullYear();return y==2026&&m==11&&dd>=28&&dd<=31?"dec-"+dd:null}
 GC3D.mount({days:D,esc,colors:{"dec-29":C29,"dec-30":C30}});
+GCR.mount({days:D,esc,colors:{"dec-29":C29,"dec-30":C30}});
+GCR.showWeather(wxOn);GC3D.showWeather(wxOn);
+GCWX.mount({days:D,esc,onUpdate:wxApply});
 pack();next();setInterval(next,60000);
-setView(view);show(location.hash.slice(1)||today()||"dec-29");
+show(location.hash.slice(1)||today()||"dec-29");setView(view);
+GCWX.load().catch(()=>{});
+addEventListener("online",()=>GCWX.load().catch(()=>{}));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)GCWX.load().catch(()=>{})});
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }
 

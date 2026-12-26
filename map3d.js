@@ -2,17 +2,14 @@
 // MapLibre GL JS + PMTiles (USGS imagery and 3DEP elevation), routes from OpenStreetMap.
 (function () {
   "use strict";
-  const BASE = new URL(".", location.href).href;
-  const abs = p => new URL(p, BASE).href;
-  const FILES = { imagery: abs("data/imagery.pmtiles"), terrain: abs("data/terrain.pmtiles") };
   const $ = id => document.getElementById(id);
   const M2FT = 3.28084, M2MI = 1 / 1609.34;
 
   let esc = s => String(s), D = null, colors = {};
-  let maplibre = null, map = null, data = null, protocol = null, demPM = null;
+  let maplibre = null, map = null, data = null, demPM = null;
   let state = "idle";            // idle | loading | ready | failed
   let ready = null, pendingDay = null, pendingNums = null;
-  let day = null, nums = {}, markers = [], flight = null;
+  let day = null, nums = {}, markers = [], flight = null, wxFn = null;
 
   // ---------- small helpers ----------
   const loadScript = src => new Promise((res, rej) => {
@@ -22,34 +19,6 @@
   });
   const loadCss = href => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.appendChild(l); };
   const say = t => { const c = $("cap3"); if (c) c.textContent = t || ""; };
-
-  // Offline copies of the two tile files live in IndexedDB (the service worker can't cache byte ranges).
-  const idb = () => new Promise((res, rej) => {
-    const r = indexedDB.open("gc-3d", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("f");
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-  const idbGet = async k => {
-    try { const db = await idb(); return await new Promise(r => { const q = db.transaction("f").objectStore("f").get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); }
-    catch (e) { return null; }
-  };
-  const idbPut = async (k, v) => {
-    const db = await idb();
-    return new Promise((res, rej) => { const t = db.transaction("f", "readwrite"); t.objectStore("f").put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); });
-  };
-
-  class BlobSource {
-    constructor(blob, key) { this.blob = blob; this.key = key; }
-    getKey() { return this.key; }
-    async getBytes(offset, length) { return { data: await this.blob.slice(offset, offset + length).arrayBuffer() }; }
-  }
-  async function pmSource(name) {
-    const blob = await idbGet(name);
-    const src = blob ? new BlobSource(blob, "gc-" + name) : new pmtiles.FetchSource(FILES[name]);
-    const p = new pmtiles.PMTiles(src);
-    protocol.add(p);
-    return { pm: p, url: "pmtiles://" + src.getKey(), offline: !!blob };
-  }
 
   // ---------- elevation sampling straight from the terrain tiles ----------
   const tcache = new Map();
@@ -110,7 +79,7 @@
 
   // ---------- map ----------
   async function boot() {
-    const [imgS, demS] = await Promise.all([pmSource("imagery"), pmSource("terrain")]);
+    const [imgS, demS] = await Promise.all([GCT.source("imagery"), GCT.source("terrain")]);
     demPM = demS.pm;
     const style = {
       version: 8,
@@ -162,7 +131,6 @@
       map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer");
       map.on("mouseleave", l, () => map.getCanvas().style.cursor = "");
     }
-    return imgS.offline && demS.offline;
   }
 
   function clearMarkers() { markers.forEach(m => m.m.remove()); markers = []; }
@@ -181,6 +149,7 @@
       const s = data.stops[id]; if (!s) continue;
       const el = document.createElement("button");
       el.className = "p3pin"; el.style.background = col; el.textContent = nums[id]; el.setAttribute("aria-label", s.n);
+      const wt = wxFn && wxFn(id); if (wt) el.dataset.w = wt;
       const m = new maplibre.Marker({ element: el }).setLngLat(s.c).setPopup(new maplibre.Popup({ offset: 20, maxWidth: "270px" }).setHTML(popHtml(id))).addTo(map);
       markers.push({ id, m }); bounds.extend(s.c);
     }
@@ -280,38 +249,18 @@
       '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Trail elevation profile"><path d="' + area + '" fill="var(--red)" opacity=".85"/>' + marks + "</svg>";
   }
 
-  // ---------- offline save ----------
-  async function saveOffline() {
-    const b = $("off3"); b.disabled = true;
-    try {
-      for (const name of ["imagery", "terrain"]) {
-        const r = await fetch(FILES[name]);
-        if (!r.ok) throw new Error(name + " " + r.status);
-        const total = +r.headers.get("content-length") || 0, rd = r.body.getReader(), parts = []; let got = 0;
-        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; b.textContent = "Saving " + name + " " + (got / 1e6).toFixed(0) + (total ? " of " + (total / 1e6).toFixed(0) : "") + " MB"; }
-        await idbPut(name, new Blob(parts));
-      }
-      b.textContent = "Saved for offline. Reload to use it.";
-    } catch (e) { b.disabled = false; b.textContent = "Save failed, tap to retry"; }
-  }
-
   // ---------- public API ----------
   async function init() {
     if (state !== "idle") return ready;
     state = "loading"; say("Loading 3D map...");
     ready = (async () => {
       loadCss("vendor/maplibre/maplibre-gl.css");
-      await Promise.all([loadScript("vendor/maplibre/maplibre-gl.js"), loadScript("vendor/pmtiles/pmtiles.js")]);
+      await loadScript("vendor/maplibre/maplibre-gl.js");
       maplibre = window.maplibregl;
-      protocol = new pmtiles.Protocol();
-      maplibre.addProtocol("pmtiles", protocol.tile);
-      const r = await fetch("data/trip3d.json");
-      if (!r.ok) throw new Error("trip3d.json " + r.status);
-      data = await r.json();
-      data.extra = data.extra || {};
-      const offline = await boot();
+      await GCT.useWithMapLibre(maplibre);
+      data = await GCT.tripData();
+      await boot();
       state = "ready";
-      const ob = $("off3"); if (ob && offline) { ob.textContent = "Saved for offline"; ob.disabled = true; }
       say("");
       if (pendingDay) { setDay(pendingDay, pendingNums); }
     })().catch(e => { state = "failed"; say("3D view unavailable: " + (e && e.message || e)); throw e; });
@@ -352,8 +301,13 @@
       }
     }));
     document.querySelector('[data-b="sat"]').setAttribute("aria-pressed", true);
-    $("off3").addEventListener("click", saveOffline);
   }
 
-  window.GC3D = { mount, init, setDay, focus, resize() { if (map) map.resize(); }, get state() { return state; } };
+  function setWeather(fn) {
+    wxFn = fn;
+    markers.forEach(m => { const el = m.m.getElement(); if (!el.classList.contains("p3pin")) return; const t = fn && fn(m.id); if (t) el.dataset.w = t; else delete el.dataset.w; });
+  }
+  function showWeather(on) { const c = $("m3"); if (c) c.classList.toggle("wxon", !!on); }
+
+  window.GC3D = { mount, init, setDay, focus, setWeather, showWeather, resize() { if (map) map.resize(); }, get state() { return state; } };
 })();

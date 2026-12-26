@@ -2,9 +2,12 @@
 
 Unofficial mobile-friendly trip companion for the South Rim. Static site, no build step.
 
-- `index.html`: the app. Day schedule, a 2D village map (`village-map.jpg`, Leaflet in `leaflet/`) and a trip overview.
-- `map3d.js`: the "3D terrain" tab (MapLibre GL JS in `vendor/maplibre/`, PMTiles reader in `vendor/pmtiles/`). Terrain and imagery come from `data/*.pmtiles`; routes and stops from `data/trip3d.json`.
-- `sw.js`: service worker for offline use. The 3D tab's "Save 3D map for offline" button stores the two tile files on the device.
+- `index.html`: the app. Day schedule, forecast card, and the map: a satellite region map or the park lodges' village drawing (`village-map.jpg`), plus a 3D terrain tab. Leaflet is in `leaflet/`.
+- `region.js`: the satellite map (Leaflet on USGS imagery from `data/imagery.pmtiles`, routes and stops from `data/trip3d.json`).
+- `map3d.js`: the 3D terrain tab (MapLibre GL JS in `vendor/maplibre/`, terrain from `data/terrain.pmtiles`).
+- `tiles.js`: shared PMTiles access (`vendor/pmtiles/`) and the offline copy of the tile files in IndexedDB.
+- `weather.js`: forecast from Open-Meteo (hourly, per stop, elevation adjusted) and National Weather Service alerts. Shown on the schedule, a day card and map chips. Needs signal to refresh; the last copy is kept.
+- `sw.js`: service worker for offline use of the app files. "Save maps for offline" stores the two tile files on the device.
 
 Rebuild the data (Python with `pmtiles pillow numpy tifffile imagecodecs`):
 
@@ -12,4 +15,4 @@ Rebuild the data (Python with `pmtiles pillow numpy tifffile imagecodecs`):
     python3 tools/build_tiles.py terrain     # USGS 3DEP 10 m elevation
     python3 tools/build_trip3d.py            # routes snapped to OpenStreetMap roads and trails
 
-Data: USGS The National Map (public domain); roads, trails and places from OpenStreetMap contributors (ODbL).
+Data: USGS The National Map (public domain); roads, trails and places from OpenStreetMap contributors (ODbL); forecast from Open-Meteo and the National Weather Service.
