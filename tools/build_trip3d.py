@@ -49,8 +49,11 @@ ROUTES = {
         ("f", "Walk to Mather Point for sunrise", ["vcp", "mather"], None),
         ("s", "Hikers' Express shuttle to the South Kaibab Trailhead, 9:20 AM", ["vcbus", "sk"], None),
         ("h", "South Kaibab Trail to Ooh Aah Point and Cedar Ridge", ["sk", "ooh", "cedar"], "Kaibab"),
-        ("d", "Drive Hermit Road to Hopi Point for sunset, 5:22 PM", ["vcp", "hopi"], None),
-        ("d", "Drive back to the hotel", ["hopi", "hotel"], None),
+        ("d", "Back to the hotel after the hike (stop at the Tusayan General Store)", ["vcp", "hotel"], None),
+        ("d", "Drive to Hopi Point for sunset, 5:22 PM", ["hotel", "hopi"], None),
+        ("d", "Drive to dinner at Maswik", ["hopi", "maswik"], None),
+        ("d", "Back out Hermit Road for the stars", ["maswik", "hopi"], None),
+        ("d", "Drive back to the hotel, in the dark", ["hopi", "hotel"], None),
     ],
     "dec-30": [
         ("d", "Drive to Bright Angel Lodge", ["hotel", "balodge"], None),

@@ -1,7 +1,7 @@
 // Offline cache for the app files: serve the saved copy at once and refresh it in the background.
 // (Network-first would make every page wait for a weak connection to give up.)
 // The tile files (data/*.pmtiles) are read by byte range, so tiles.js keeps its own copy in IndexedDB.
-const CACHE = "gc-trip-v4";
+const CACHE = "gc-trip-v5";
 const SHELL = ["./", "index.html", "village-map.jpg", "leaflet/leaflet.js", "leaflet/leaflet.css",
   "leaflet/images/layers.png", "leaflet/images/layers-2x.png", "favicon.png", "icon-192.png", "apple-touch-icon.png",
   "map3d.js", "tiles.js", "region.js", "weather.js", "data/trip3d.json", "vendor/pmtiles/pmtiles.js"];

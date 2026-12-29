@@ -105,6 +105,7 @@ svg{display:block;width:100%}
 .alert.s-Extreme,.alert.s-Severe{border-color:var(--red)}.alert.s-Moderate{border-color:#d9922b}
 .alert summary{cursor:pointer;min-height:32px}.alert p{margin:6px 0 0;font-size:14px}
 .offbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.food{width:100%;border-collapse:collapse}.food th,.food td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}.food th{width:34%;font-weight:700}
 .lkey{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:8px 2px 0}
 .lkey span::before{content:"";display:inline-block;width:28px;border-top:4px solid var(--mut);vertical-align:middle;margin-right:6px}
 .lkey .f::before{border-top-style:dotted}.lkey .s::before{border-top-style:dashed}
@@ -195,6 +196,19 @@ svg{display:block;width:100%}
 </div></section>
 
 <section class="band"><div class="wrap">
+<h2>Food plan</h2>
+<p class="note">Ham and mustard sandwiches (no cheese for Dad), apples and oranges, and 30 or more slices of bread, which is at least 15 sandwiches. Keep food inside the pack against your back so it does not freeze. Pack out every peel and core, and keep food zipped away: squirrels bite.</p>
+<table class="food">
+<tr><th>Dec 29, trail lunch</th><td>2 sandwiches each, 1 apple and 1 orange each, a salty snack, 1.5 to 2 liters of water each. Eat at Ooh Aah or Cedar Ridge before the 11:30 turn-back.</td></tr>
+<tr><th>Dec 29, sunset</th><td>1 sandwich or a piece of fruit each, in the car, before Hopi Point.</td></tr>
+<tr><th>Dec 29, dinner</th><td>Maswik food court, open until 8 PM. Ask for no cheese.</td></tr>
+<tr><th>Dec 30, Bright Angel</th><td>Fruit and a salty snack each. Lunch is the Harvey House Cafe at about 12:30 (lunch 11 AM to 4 PM).</td></tr>
+<tr><th>Dec 30, Desert View</th><td>1 or 2 sandwiches each for the afternoon and the drive back in the dark.</td></tr>
+<tr><th>Dec 31, the drive</th><td>1 sandwich each after the early breakfast. Return the car by noon.</td></tr>
+<tr><th>Still to buy</th><td>Salty snacks for the trail, hand warmers, and the hiking poles. Try the Tusayan General Store on the way back to the hotel (call for hours).</td></tr>
+</table></div></section>
+
+<section class="band"><div class="wrap">
 <p class="note">Miles are estimates from the park's posted road lengths. Hours come from park and lodge pages read Dec 23. Every timed stop is also on your Google Calendar. Open this page once with a data connection and it will keep working with no signal. The forecast needs signal to refresh; the last copy is kept.</p>
 </div></section>
 </main>
@@ -252,20 +266,24 @@ const D={
    ["4:30 PM","2026-12-28T16:30:00-07:00",null,"Stop in Flagstaff","Dinner, fuel, water, snacks and trail lunches. Traction spikes if you still need them.","flg"],
    ["6:45 PM","2026-12-28T18:45:00-07:00",null,"Check in at the hotel","I-40 to Williams, then AZ-64 north. Last hour in the dark: slow down and watch for elk.","hotel"]
   ]},
- "dec-29":{title:"Sunrise, South Kaibab, sunset at Hopi Point",sub:"About 20 to 25 miles of driving. Park at the Visitor Center all day.",
+ "dec-29":{title:"Sunrise, South Kaibab, sunset and stars",sub:"About 40 miles of driving, plus a short hop to Market Plaza if you look for poles there. Park at the Visitor Center for the hike.",
   ev:[
-   ["7:00 AM","2026-12-29T07:00:00-07:00","hotel","Leave the hotel","Drive 7 mi. Pay $35 at the park gate, good for 7 days."],
-   ["7:10 AM","2026-12-29T07:10:00-07:00","vcp","Park at the Visitor Center","Lot 1, for the whole day."],
-   ["7:38 AM","2026-12-29T07:38:00-07:00","mather","Sunrise at Mather Point","Short walk from the lot. Bring hot drinks and hand warmers."],
-   ["8:00 AM","2026-12-29T08:00:00-07:00","eltovar","Breakfast","El Tovar Dining Room 7 to 10 AM, or Maswik Food Court from 7 AM."],
-   ["9:20 AM","2026-12-29T09:20:00-07:00","vcbus","Hikers' Express shuttle","From the Visitor Center bus terminal. No parking at the trailhead."],
-   ["9:30 AM","2026-12-29T09:30:00-07:00","sk","Hike South Kaibab","Spikes on. Ooh Aah Point, then Cedar Ridge if all feel good."],
-   ["12:30 PM","2026-12-29T12:30:00-07:00","sk","Turn back now","Wherever you are. Shuttle back to the Visitor Center."],
-   ["2:30 PM","2026-12-29T14:30:00-07:00","yav","Yavapai Geology Museum","Open 8 AM to 6 PM. Or the IMAX in Tusayan, $14 each."],
-   ["4:45 PM","2026-12-29T16:45:00-07:00","hopi","Sunset at Hopi Point","Drive west on Hermit Road, about 5 mi. Sunset 5:22 PM."],
-   ["6:00 PM","2026-12-29T18:00:00-07:00","maswik","Dinner","Maswik Pizza Pub 4 to 9 PM, or back in Tusayan. About 10 mi to the hotel."]
+   ["6:30 AM","2026-12-29T06:30:00-07:00","hotel","Breakfast at the hotel","Eat well, it is a long cold day. Pack the sandwiches, fruit and 1.5 to 2 liters of water each before you leave."],
+   ["6:55 AM","2026-12-29T06:55:00-07:00","hotel","Leave the hotel","Drive 7 mi, about 12 minutes. Pay $35 at the park gate, good for 7 days. Elk and deer are out at dawn."],
+   ["7:10 AM","2026-12-29T07:10:00-07:00","vcp","Park at the Visitor Center","Lot 1, for the whole day. Walk to Mather Point."],
+   ["7:38 AM","2026-12-29T07:38:00-07:00","mather","Sunrise at Mather Point","Bring hot drinks and hand warmers. It is cold and windy on the rim at dawn."],
+   ["8:00 AM","2026-12-29T08:00:00-07:00","vcp","Look for hiking poles","Ask at Bright Angel Bicycles by the bus stop, or drive 3 minutes to Canyon Village Market at Market Plaza (opens 7 AM). Call first if you can: I could not confirm either has poles. No poles means Ooh Aah is the goal. Restrooms and water too."],
+   ["8:45 AM","2026-12-29T08:45:00-07:00","vcbus","Shuttle to South Kaibab","Orange shuttle from the Visitor Center bus terminal, or the Hikers' Express (the plan had 9:20). Check the posted times. If it is later, slide the day but keep the turn-back time. No parking at the trailhead."],
+   ["9:00 AM","2026-12-29T09:00:00-07:00","sk","Hike South Kaibab","Spikes on before the first step. Goal: Ooh Aah Point, 0.9 mi and about 790 ft down. Go on to Cedar Ridge only if you are at Ooh Aah by 10:15, nobody has slipped, and everyone feels good."],
+   ["11:30 AM","2026-12-29T11:30:00-07:00","sk","Turn back now","Wherever you are. The climb takes about twice as long as the walk down. Eat lunch before this, at Ooh Aah or Cedar Ridge, then shuttle back to the Visitor Center."],
+   ["1:30 PM","2026-12-29T13:30:00-07:00","hotel","Tusayan General Store, then rest","Poles for tomorrow's Bright Angel, salty snacks, hand warmers. Call ahead for hours. Then rest at the hotel. This replaces the museum and the IMAX."],
+   ["4:10 PM","2026-12-29T16:10:00-07:00","hotel","Leave for Hopi Point","About 10 mi, 20 to 25 minutes. Hermit Road is open to cars this winter."],
+   ["4:45 PM","2026-12-29T16:45:00-07:00","hopi","Sunset at Hopi Point","Sunset is 5:22 PM. Mohave Point next door is less crowded. Elk come out at dusk: stay 100 feet away. Eat a sandwich or some fruit now."],
+   ["6:15 PM","2026-12-29T18:15:00-07:00","maswik","Dinner at Maswik","The food court is open until 8 PM. Ask about no-cheese choices: the Pizza Pub is cheese-heavy. About 3 mi from Hopi Point."],
+   ["7:15 PM","2026-12-29T19:15:00-07:00","hopi","Stars at Hopi Point","Fully dark from 6:54 PM, and no moon until after midnight. Saturn is high in the south-southwest and Orion is rising in the east. Red-light headlamp, hand warmers, thermos. Stay behind the railings. Leave by 8:00: clouds build after 8 PM. Check that Hermit Road is open at night: 928-638-7496."],
+   ["8:00 PM","2026-12-29T20:00:00-07:00","hotel","Drive back to the hotel","About 10 mi in the dark. Watch for elk."]
   ],
-  trail:{name:"South Kaibab Trail",back:"Turn back by 12:30 PM",note:"No water on the trail. Carry 1.5 to 2 liters each.",steps:[["Trailhead","0 mi",0],["Ooh Aah Point","0.9 mi, 790 ft down",790],["Cedar Ridge","1.5 mi, 1,120 ft down",1120]]}},
+  trail:{name:"South Kaibab Trail",back:"Turn back by 11:30 AM",note:"No water on the trail. Carry 1.5 to 2 liters each. It is steep: about 17% grade on average to Ooh Aah, and the steepest quarter mile is the last one before it.",steps:[["Trailhead","0 mi",0],["Ooh Aah Point","0.9 mi, 790 ft down",790],["Cedar Ridge","1.5 mi, 1,120 ft down",1120]]}},
  "dec-30":{title:"Bright Angel, then Desert View",sub:"About 60 miles of driving, most of it on Desert View Drive.",
   ev:[
    ["8:00 AM","2026-12-30T08:00:00-07:00","hotel","Leave the hotel","Drive about 8 mi to the village."],
@@ -286,7 +304,7 @@ const D={
    ["2:30 PM","2026-12-31T14:30:00-07:00",null,"Flight to Austin","Southwest, lands 5:40 PM Austin time.","phx"]
   ]}
 };
-const PACK=["Traction spikes for each of you","Waterproof shoes and wool socks","Base layer, fleece, puffy, rain shell","Warm hat, gloves, buff","Daypacks with 1.5 to 2 L of water each","Snacks and trail lunches","Headlamps","Sunglasses and sunscreen","Lip balm and lotion","Trekking poles","Phone battery packs","First-aid kit with blister pads","Hand warmers and a thermos","Car: blanket, water, ice scraper","License and the card the car is on"];
+const PACK=["Traction spikes for each of you","Waterproof shoes and wool socks","Base layer, fleece, puffy, rain shell","Warm hat, gloves, buff","Daypacks with 1.5 to 2 L of water each","Trail lunches: ham and mustard sandwiches, an apple and an orange each, salty snacks","Headlamps with a red light for the stars","Sunglasses and sunscreen","Lip balm and lotion","Trekking poles (still to buy: Tusayan General Store)","Phone battery packs","First-aid kit with blister pads","Hand warmers and a thermos","Car: blanket, water, ice scraper","License and the card the car is on"];
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let day="dec-29",view=ls.get("gc-view","map"),mm=ls.get("gc-mm","sat"),wxOn=ls.get("gc-wxon",true);
 if(view=="village"){view="map";mm="draw"}else if(view=="overview"){view="map";mm="sat"}else if(view!="map"&&view!="terrain")view="map";
