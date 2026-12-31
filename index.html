@@ -56,6 +56,7 @@ svg{display:block;width:100%}
 .num.e{background:var(--blue);border-radius:6px}
 .how{color:var(--mut);font-size:15px}
 .trail{background:var(--pan);border-radius:14px;padding:16px;margin-top:18px}
+#recap video{width:100%;display:block;border-radius:10px;background:#000;margin-top:10px}#recap h2{margin:0}#recap .note{margin:8px 0 0}
 .back{font-size:26px;font-weight:800;color:var(--red);line-height:1.1;margin:4px 0 10px}
 .step{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:10px;align-items:center;margin:8px 0}
 .bar{height:24px;background:var(--red);border-radius:4px;color:var(--bg);font-size:13px;font-weight:600;padding:2px 8px;white-space:nowrap;overflow:hidden}
@@ -173,6 +174,7 @@ svg{display:block;width:100%}
 <div class="wxcard" id="wxcard"><h2>Forecast</h2><div id="wxbody"></div></div>
 <ol class="sched" id="sched"></ol>
 <div class="trail" id="trail"></div>
+<div class="trail" id="recap" hidden></div>
 </div>
 </div></section>
 
@@ -302,7 +304,8 @@ const D={
    ["7:30 AM","2026-12-31T07:30:00-07:00",null,"Leave the hotel","Check out early. About 230 miles to Phoenix.","hotel"],
    ["12:00 PM","2026-12-31T12:00:00-07:00",null,"Return the car","Phoenix Sky Harbor. Give security extra time today.","phx"],
    ["2:30 PM","2026-12-31T14:30:00-07:00",null,"Flight to Austin","Southwest, lands 5:40 PM Austin time.","phx"]
-  ]}
+  ],
+  recap:{title:"The two hiking days, flown",src:"media/fly-the-days.mp4",poster:"media/fly-the-days.jpg",note:"South Kaibab on Dec 29 and Bright Angel on Dec 30, from your photos and clips placed on the real trail and terrain. About 3 minutes, 16 MB, so it only loads when you press play."}}
 };
 const PACK=["Traction spikes for each of you","Waterproof shoes and wool socks","Base layer, fleece, puffy, rain shell","Warm hat, gloves, buff","Daypacks with 1.5 to 2 L of water each","Trail lunches: ham and mustard sandwiches, an apple and an orange each, salty snacks","Headlamps with a red light for the stars","Sunglasses and sunscreen","Lip balm and lotion","Trekking poles (still to buy: Tusayan General Store)","Phone battery packs","First-aid kit with blister pads","Hand warmers and a thermos","Car: blanket, water, ice scraper","License and the card the car is on"];
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -405,6 +408,8 @@ function show(id){
  $("dtitle").textContent=d.title;$("dsub").textContent=d.sub;
  const mk=marks[id]||{};
  renderSched();
+ const rc=d.recap;$("recap").hidden=!rc;
+ if(rc)$("recap").innerHTML=`<h2>${esc(rc.title)}</h2><p class="note">${esc(rc.note)}</p><video controls playsinline preload="none" poster="${esc(rc.poster)}" src="${esc(rc.src)}"></video>`;
  const tr=d.trail;$("trail").hidden=!tr;
  if(tr)$("trail").innerHTML=`<h2>${esc(tr.name)}</h2><p class="back">${esc(tr.back)}</p>`+tr.steps.map(([n,ds,ft])=>`<div class="step"><div><b>${esc(n)}</b><div class="how">${esc(ds)}</div></div><div class="bar" style="width:${Math.max(6,ft/1120*100)}%">${ft?"−"+ft.toLocaleString()+" ft":""}</div></div>`).join("")+`<p class="how" style="margin-top:8px">${esc(tr.note)} The climb up takes about twice as long as the walk down.</p>`;
  // focus the day's layer on the village drawing
